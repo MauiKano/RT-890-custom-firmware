@@ -20,7 +20,8 @@
 #include "ui/font.h"
 #include "ui/gfx.h"
 
-static uint8_t Bitmap[32];
+///MauiKano static uint8_t Bitmap[32];
+static uint8_t Bitmap[32] __attribute__((aligned(4)));
 
 static uint8_t LoadAndDraw(uint8_t X, uint8_t Y, uint32_t Offset)
 {

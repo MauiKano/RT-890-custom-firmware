@@ -85,7 +85,6 @@ void ST7735S_SetPixel(uint8_t X, uint8_t Y, uint16_t Color)
 	ST7735S_SetPosition(X, Y);
 	WritePixel(Color);
 }
-
 void ST7735S_Init(void)
 {
 	// Not used?
@@ -179,7 +178,117 @@ void ST7735S_Init(void)
 	DISPLAY_FillColor(COLOR_BACKGROUND);
 	ST7735S_SendCommand(ST7735S_CMD_DISPON);
 }
+////MauiKano
+/*
+void ST7735S_Init(void)
+{
+	gpio_bits_set(GPIOF, GPIO_PINS_0);
+	DELAY_WaitMS(1);
 
+	gpio_bits_reset(GPIOF, GPIO_PINS_0);
+	DELAY_WaitMS(1);
+
+	gpio_bits_set(GPIOF, GPIO_PINS_0);
+	DELAY_WaitMS(120);
+
+	ST7735S_SendCommand(ST7735S_CMD_SLPOUT);
+	DELAY_WaitMS(120);
+
+	// FIX FÜR V2.1 PANELS: Frame Rate Control anpassen (Weniger Zeilenflackern)
+	ST7735S_SendCommand(ST7735S_CMD_FRMCTR1);
+	ST7735S_SendData(0x02); // Takt-Teiler erhöht für schärfere Ladungstrennung
+	ST7735S_SendData(0x35); // Geändertes Zeilen-Austast-Timing (Blanking)
+	ST7735S_SendData(0x36);
+
+	ST7735S_SendCommand(ST7735S_CMD_FRMCTR2);
+	ST7735S_SendData(0x02);
+	ST7735S_SendData(0x35);
+	ST7735S_SendData(0x36);
+
+	ST7735S_SendCommand(ST7735S_CMD_FRMCTR3);
+	ST7735S_SendData(0x02);
+	ST7735S_SendData(0x35);
+	ST7735S_SendData(0x36);
+	ST7735S_SendData(0x02);
+	ST7735S_SendData(0x35);
+	ST7735S_SendData(0x36);
+
+	ST7735S_SendCommand(ST7735S_CMD_INVCTR);
+	ST7735S_SendData(0x03);
+
+	ST7735S_SendCommand(ST7735S_CMD_PWCTR1);
+	ST7735S_SendData(0x28);
+	ST7735S_SendData(0x08);
+	ST7735S_SendData(0x04);
+
+	ST7735S_SendCommand(ST7735S_CMD_PWCTR2);
+	ST7735S_SendData(0xC0);
+
+	ST7735S_SendCommand(ST7735S_CMD_PWCTR3);
+	ST7735S_SendData(0x0D);
+	ST7735S_SendData(0x00);
+
+	ST7735S_SendCommand(ST7735S_CMD_PWCTR4);
+	ST7735S_SendData(0x8D);
+	ST7735S_SendData(0x2A);
+
+	ST7735S_SendCommand(ST7735S_CMD_PWCTR5);
+	ST7735S_SendData(0x8D);
+	ST7735S_SendData(0x2E);
+
+	// FIX FÜR V2.1 PANELS: VCOM-Spannung korrigieren (Gegen den Gitter-Matsch!)
+	ST7735S_SendCommand(ST7735S_CMD_VMCTR1);
+	ST7735S_SendData(0x12); // Kontrast-Offset exakt auf die Kennlinie des v2.1-Siliziums zentriert
+
+	ST7735S_SendCommand(ST7735S_CMD_MADCTL);
+	ST7735S_SendData(0xC8);
+
+	ST7735S_SendCommand(ST7735S_CMD_GMCTRP1);
+	ST7735S_SendData(0x04);
+	ST7735S_SendData(0x22);
+	ST7735S_SendData(0x07);
+	ST7735S_SendData(0x0A);
+	ST7735S_SendData(0x2E);
+	ST7735S_SendData(0x30);
+	ST7735S_SendData(0x25);
+	ST7735S_SendData(0x2A);
+	ST7735S_SendData(0x28);
+	ST7735S_SendData(0x26);
+	ST7735S_SendData(0x2E);
+	ST7735S_SendData(0x3A);
+	ST7735S_SendData(0x00);
+	ST7735S_SendData(0x01);
+	ST7735S_SendData(0x03);
+	ST7735S_SendData(0x13);
+
+	ST7735S_SendCommand(ST7735S_CMD_GMCTRN1);
+	ST7735S_SendData(0x04);
+	ST7735S_SendData(0x16);
+	ST7735S_SendData(0x06);
+	ST7735S_SendData(0x0D);
+	ST7735S_SendData(0x2D);
+	ST7735S_SendData(0x26);
+	ST7735S_SendData(0x23);
+	ST7735S_SendData(0x27);
+	ST7735S_SendData(0x27);
+	ST7735S_SendData(0x25);
+	ST7735S_SendData(0x2D);
+	ST7735S_SendData(0x3B);
+	ST7735S_SendData(0x00);
+	ST7735S_SendData(0x01);
+	ST7735S_SendData(0x04);
+	ST7735S_SendData(0x13);
+
+	ST7735S_SendCommand(ST7735S_CMD_COLMOD);
+	ST7735S_SendData(0x05);
+
+	DISPLAY_FillColor(COLOR_BACKGROUND);
+	ST7735S_SendCommand(ST7735S_CMD_DISPON);
+}
+
+
+///MauiKano
+*/
 void ST7735S_SetAddrWindow(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1)
 {
 	ST7735S_SendCommand(ST7735_RASET);

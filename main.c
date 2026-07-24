@@ -22,6 +22,9 @@
 #include "driver/delay.h"
 #include "driver/key.h"
 #include "driver/uart.h"
+//MauiKano
+#include "driver/crm.h"
+//MauiKano
 #include "helper/helper.h"
 #include "misc.h"
 #include "radio/data.h"
@@ -65,6 +68,10 @@ void Main(void)
 
 	CRM_GetCoreClock();
 	SCB->VTOR = (uint32_t)StackVector;
+//MauiKano
+	// 1. Takt auf 120 MHz hochfahren
+////        CRM_Init(); 
+//MauiKano
 	DELAY_Init();
 	DELAY_WaitMS(200);
 	HARDWARE_Init();
