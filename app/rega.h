@@ -3,7 +3,8 @@
 
 #include <stdint.h>
 
-void REGA_TriggerCall(void);
+void REGA_TriggerEmergency(void);
+void REGA_TriggerTest(void);
 void REGA_TransmitZvei(const uint16_t tones[], const char message[]);
 
 #endif

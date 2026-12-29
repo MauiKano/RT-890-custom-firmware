@@ -191,7 +191,11 @@ void UI_DrawActions(uint8_t Index)
 		"TX Priority ",
 		"Prohibit TX ",
 #ifdef ENABLE_REGA
-		"REGA Notfunk",
+		"REGA Notruf ",
+		"REGA Testruf",
+#else
+		"[DISABLED]  ",
+		"[DISABLED]  ",
 #endif
 	};
 

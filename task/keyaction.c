@@ -486,10 +486,13 @@ void KeypressAction(uint8_t Action) {
 				UI_DrawDialogText(DIALOG_PROHIBIT_TX, gExtendedSettings.TxProhibit);
 				break;
 			#ifdef ENABLE_REGA
-			case ACTION_REGA:
-        			REGA_TriggerCall();
-        			break;
-			#endif
+			case ACTION_REGA_EMERGENCY:
+				REGA_TriggerEmergency();
+				break;
+			case ACTION_REGA_TEST:
+				REGA_TriggerTest();
+				break;
+				#endif
 		}
 	}
 }
