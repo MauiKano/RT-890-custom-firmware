@@ -56,6 +56,9 @@
 #include "ui/helper.h"
 #include "ui/main.h"
 #include "ui/vfo.h"
+#ifdef ENABLE_REGA
+#include "app/rega.h"
+#endif
 
 void SetDefaultKeyShortcuts(uint8_t IncludeSideKeys) {
 	if (IncludeSideKeys) {
@@ -482,6 +485,11 @@ void KeypressAction(uint8_t Action) {
 				SETTINGS_SaveGlobals();
 				UI_DrawDialogText(DIALOG_PROHIBIT_TX, gExtendedSettings.TxProhibit);
 				break;
+			#ifdef ENABLE_REGA
+			case ACTION_REGA:
+        			REGA_TriggerCall();
+        			break;
+			#endif
 		}
 	}
 }

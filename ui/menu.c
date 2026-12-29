@@ -190,6 +190,9 @@ void UI_DrawActions(uint8_t Index)
 		"TX CTCSS/DCS",
 		"TX Priority ",
 		"Prohibit TX ",
+#ifdef ENABLE_REGA
+		"REGA Notfunk",
+#endif
 	};
 
 	UI_DrawSettingOptionEx(Actions[Index], 12, 0);

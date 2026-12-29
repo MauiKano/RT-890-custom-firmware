@@ -54,6 +54,7 @@ enum {
 	ACTION_TX_CTCSS_DCS,
 	ACTION_TX_PRIORITY,
 	ACTION_TX_PROHIBIT,
+	ACTION_REGA,
 	ACTIONS_COUNT,	// used to count the number of actions, keep this last
 };
 

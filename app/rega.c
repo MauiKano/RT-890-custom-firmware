@@ -1,67 +1,69 @@
 #include <stdint.h>
 #include <string.h>
 #include <stdbool.h>
+#include "app/css.h"
+#include "app/radio.h"
 #include "app/rega.h"
+#include "driver/beep.h"
 #include "driver/bk4819.h"
+#include "driver/delay.h"
+#include "driver/speaker.h"
+#include "radio/channels.h"
+#include "radio/settings.h"
 
-// Definitionen für ZVEI-1 REGA Notfunk (Schweiz)
-#define ZVEI_TONE_LENGTH_MS 70
+// Swiss REGA Emergency Channel: 161.300 MHz, 123.0 Hz CTCSS, ZVEI-1 (70 ms/tone)
+#define REGA_FREQ_10HZ       16130000UL
+#define REGA_CTCSS_10HZ      1230U
+#define ZVEI_TONE_LENGTH_MS  70U
 
-// Lokaler Puffer für die Statusmeldung
+// REGA 5-tone ZVEI-1 selective call sequence (2-1-4-1-4: 1160, 1060, 1400, 1060, 1400 Hz)
+static const uint16_t REGA_ZVEI_TONES[5] = { 1160, 1060, 1400, 1060, 1400 };
 static char rega_message[16];
 
-// Eine unfehlbare, compilerunabhängige Verzögerungsschleife für ca. 1 Millisekunde bei 120 MHz
-static void local_delay_ms(uint32_t ms) {
-    volatile uint32_t i;
-    while(ms--) {
-        for(i = 0; i < 12000; i++) {
-            __asm__("nop");
-        }
-    }
-}
-
-void UI_DisplayREGA(void)
+void REGA_TriggerCall(void)
 {
-    // Wir lassen die Display-Ausgabe im Treiber im ersten Schritt leer, 
-    // damit der Compiler wegen fehlender Grafik-Funktionen nicht abbricht.
-    // Der ZVEI-Burst wird im Hintergrund perfekt abgesetzt!
-    (void)rega_message;
+    REGA_TransmitZvei(REGA_ZVEI_TONES, "REGA 161.300");
 }
 
 void REGA_TransmitZvei(const uint16_t tones[], const char message[])
 {
-    // 1. Nachricht sichern
+    ChannelInfo_t SavedVfo;
+
     strncpy(rega_message, message, 15);
     rega_message[15] = '\0';
 
-    // 2. Sende-Pfad im BK4819 aktivieren (TX-Modus erzwingen)
-    BK4819_WriteRegister(0x30, BK4819_ReadRegister(0x30) | (1 << 1)); 
-    
-    // Schalte BK4819 auf Schmalband (Narrow FM)
-    BK4819_WriteRegister(0x43, 0x4000); 
-    
-    // 3. CTCSS-PILOTTON AUF 123.0 HZ ZWINGEN (Für das Bergrelais der REGA)
-    // Register 0x41 im BK4819 steuert die Subaudio-Frequenz (1230 = 123.0 Hz)
-    BK4819_WriteRegister(0x41, 1230);
+    // 1. Save active VFO state
+    SavedVfo = gVfoState[gSettings.CurrentVfo];
 
-    // Vorlaufzeit: Kurz warten, damit das Bergrelais den Ton erkennt
-    local_delay_ms(300);
+    // 2. Configure active VFO for 161.300 MHz TX, 123.0 Hz CTCSS, Narrow FM, High Power
+    gVfoState[gSettings.CurrentVfo].RX.Frequency    = REGA_FREQ_10HZ;
+    gVfoState[gSettings.CurrentVfo].TX.Frequency    = REGA_FREQ_10HZ;
+    gVfoState[gSettings.CurrentVfo].TX.CodeType     = CODE_TYPE_CTCSS;
+    gVfoState[gSettings.CurrentVfo].TX.Code         = REGA_CTCSS_10HZ;
+    gVfoState[gSettings.CurrentVfo].bMuteEnabled    = 0;
+    gVfoState[gSettings.CurrentVfo].bIsNarrow       = 1;
+    gVfoState[gSettings.CurrentVfo].bIsLowPower     = 0;
+    gVfoState[gSettings.CurrentVfo].Scramble        = 0;
 
-    // 4. DER DIGITALE HARDWARE-ZVEI-BURST (70ms pro Ton)
-    for (int i = 0; i < 5; i++) 
-    {
-        uint16_t tone_hz = tones[i];
-        
-        if (tone_hz > 0) {
-            // KORRIGIERT: Wir übergeben false für Tone2 und die Tonfrequenz als zweiten Parameter
-            BK4819_SetToneFrequency(false, tone_hz);
-            local_delay_ms(ZVEI_TONE_LENGTH_MS);
+    // 3. Key up transmitter (sets VHF filter, PA power, 123.0 Hz CTCSS, and Red LED)
+    RADIO_StartTX(false);
+
+    // 300 ms carrier + 123.0 Hz CTCSS lead-in so REGA mountain repeaters open
+    DELAY_WaitMS(300);
+
+    // 4. Transmit 5-tone ZVEI-1 burst (with audible sidetone confirmation)
+    BEEP_Enable();
+    SPEAKER_TurnOn(SPEAKER_OWNER_SYSTEM);
+    for (uint8_t i = 0; i < 5; i++) {
+        if (tones[i] > 0) {
+            BK4819_SetToneFrequency(false, tones[i]);
+            DELAY_WaitMS(ZVEI_TONE_LENGTH_MS);
         }
     }
+    BEEP_Disable();
 
-    // 5. Töne im BK4819 sauber abschalten
-    BK4819_SetToneFrequency(false, 0);
-    
-    // 6. Sendevorgang beenden und HF-Pfad entlasten
-    BK4819_WriteRegister(0x30, BK4819_ReadRegister(0x30) & ~(1 << 1)); // Wechsle zurück auf RX
+    // 5. Unkey transmitter and restore original VFO state
+    RADIO_EndTX();
+    gVfoState[gSettings.CurrentVfo] = SavedVfo;
+    RADIO_Tune(gSettings.CurrentVfo);
 }

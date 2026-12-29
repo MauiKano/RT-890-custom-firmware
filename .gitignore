@@ -2,6 +2,7 @@
 *.d
 firmware
 firmware.bin
+*.bin
 .tags
 
 external/SDK
