@@ -23,13 +23,14 @@
 
 static void DrawBandwidth(bool bIsNarrow, uint8_t Vfo)
 {
-	const uint8_t Y = 43 - (Vfo * 41);
+	//const uint8_t Y = 61 - (Vfo * 41);
+	const uint8_t Y = 52 - (Vfo * 41);
 
 	gColorForeground = COLOR_FOREGROUND;
 	if (bIsNarrow) {
-		UI_DrawSmallString(150, Y, "N", 1);
+		UI_DrawSmallString(124, Y, "N", 1);
 	} else {
-		UI_DrawSmallString(150, Y, "W", 1);
+		UI_DrawSmallString(124, Y, "W", 1);
 	}
 }
 
@@ -37,35 +38,17 @@ void UI_DrawVfo(uint8_t Vfo)
 {
 	UI_DrawName(Vfo, gVfoState[Vfo].Name);
 	gColorForeground = COLOR_FOREGROUND;
-#ifdef ENABLE_SCANLIST_DISPLAY
-	if (gSettings.WorkMode && gRadioMode == RADIO_MODE_QUIET
-#ifdef ENABLE_KEEP_MONITOR_MODE_UP_DN
-		&& !gMonitorMode
-#endif
-	) {
-		UI_DrawScanLists(Vfo);
-	} else {
-#endif
-#if defined ENABLE_RX_BAR || defined ENABLE_TX_BAR
-		UI_DrawVfoFrame(Vfo);
-#endif
-#ifdef ENABLE_SCANLIST_DISPLAY
-	}
-#endif
+	UI_DrawVfoFrame(Vfo);
 
 	if (Vfo == gCurrentVfo) {
 		if (gRadioMode == RADIO_MODE_RX) {
-#ifdef ENABLE_RX_BAR
 			UI_DrawRX(Vfo);
-#endif
-			UI_DrawExtra(2, gVfoState[Vfo].gModulationType, Vfo);
-			gColorForeground = COLOR_BLUE;
+			UI_DrawExtra(0, gVfoState[Vfo].gModulationType, Vfo);
+			gColorForeground = COLOR_FOREGROUND;
 		} else if (gRadioMode == RADIO_MODE_TX) {
-#ifdef ENABLE_RX_BAR
 			UI_DrawRX(Vfo);
-#endif
 			UI_DrawExtra(1, gVfoState[Vfo].gModulationType, Vfo);
-			gColorForeground = COLOR_RED;
+			gColorForeground = COLOR_FOREGROUND;
 		} else {
 			UI_DrawExtra(0, gVfoState[Vfo].gModulationType, Vfo);
 			gColorForeground = COLOR_FOREGROUND;
@@ -76,8 +59,8 @@ void UI_DrawVfo(uint8_t Vfo)
 	}
 
 	if (gSettings.CurrentVfo == Vfo && gFrequencyReverse) {
-		gColorForeground = COLOR_RED;
-		UI_DrawFrequency(gVfoState[Vfo].TX.Frequency, Vfo, COLOR_RED);
+		gColorForeground = COLOR_FOREGROUND;
+		UI_DrawFrequency(gVfoState[Vfo].TX.Frequency, Vfo, COLOR_FOREGROUND);
 		UI_DrawCss(gVfoState[Vfo].TX.CodeType, gVfoState[Vfo].TX.Code, gVfoState[Vfo].Encrypt, gVfoState[Vfo].bMuteEnabled, Vfo);
 	} else {
 		UI_DrawFrequency(gVfoInfo[Vfo].Frequency, Vfo, gColorForeground);

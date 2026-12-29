@@ -92,13 +92,14 @@ static uint8_t GetToneStatus(uint8_t CodeType, bool bMuteEnabled)
 
 static void CheckRSSI(void)
 {
-	if (gVoxRssiUpdateTimer == 0 && !gDataDisplay && !gDTMF_InputMode && !gFrequencyDetectMode && !gReceptionMode
-			&& !gFskDataReceived && gScreenMode == SCREEN_MAIN && !gFlashlightMode) {
+	if (gVoxRssiUpdateTimer == 0 && !gDataDisplay && !gDTMF_InputMode && !gFrequencyDetectMode && !gReceptionMode 
+		&& !gFskDataReceived && gScreenMode == SCREEN_MAIN && !gFlashlightMode) {
 		uint16_t RSSI;
 		uint16_t Power;
 
 #ifdef ENABLE_SLOWER_RSSI_TIMER
-		gVoxRssiUpdateTimer = 500;
+	  //gVoxRssiUpdateTimer = 500;
+	    gVoxRssiUpdateTimer = 2000;
 #else
 		gVoxRssiUpdateTimer = 100;
 #endif
@@ -113,17 +114,12 @@ static void CheckRSSI(void)
 		} else {
 			Power = ((RSSI-72)*100)/258;
 		}
-#ifdef ENABLE_RX_BAR	
+		
 		UI_DrawBar(Power, gCurrentVfo);
-#endif		
 		ConvertRssiToDbm(RSSI);
-#ifdef ENABLE_RX_BAR		
 		UI_DrawRxDBM(gCurrentVfo, false);
-#endif
-		ConvertRssiToSmeter(RSSI);
-#ifdef ENABLE_RX_BAR		
-		UI_DrawRxSmeter(!gCurrentVfo, false);
-#endif
+		ConvertRssiToSmeter(RSSI);/////
+		UI_DrawRxSmeter(!gCurrentVfo, false);/////
 	}
 }
 

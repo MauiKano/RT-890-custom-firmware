@@ -18,18 +18,11 @@
 #include "ui/gfx.h"
 #include "ui/helper.h"
 #include "ui/version.h"
+#include "radio/settings.h"
 
 void UI_DrawVersion(void)
 {
-	char Version[10];
-
-	memset(Version, ' ', sizeof(Version));
-	if (sizeof(GIT_HASH) > 0) {
-		memcpy(Version, GIT_HASH, sizeof(GIT_HASH) - 1);
-	}
 	DISPLAY_Fill(0, 159, 1, 55, COLOR_BACKGROUND);
-	UI_DrawString(24, 48, "OEFW Community", 14);
-	UI_DrawString(24, 24, "V0.0", 4);
-	UI_DrawString(80, 24, Version, 10);
+	UI_DrawString(24, 48, "M7OCM PCB 2.1Q", 14);
+	UI_DrawString(24, 24, "EVOLUTION X r1", 14);
 }
-

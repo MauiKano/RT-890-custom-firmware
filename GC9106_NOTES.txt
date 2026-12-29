@@ -1,0 +1,30 @@
+GC9106 LCD compatibility notes - Radtel RT-890 PCB2.1Q
+
+Final confirmed working configuration:
+  MADCTL = 0x48
+  LCD_X_OFFSET = 0
+  LCD_Y_OFFSET = 0
+  UI mapping: rx = Y, ry = 159 - X
+
+Root cause of the rendering fault:
+  The legacy ST7735S code opened an oversized GRAM window and then
+  streamed only part of it. Genuine ST7735S silicon tolerated this.
+  The GC9106 requires fixed-length streamed bitmap/font columns to use
+  an address window matching the actual number of pixels written.
+
+Fix:
+  ST7735S_SetPositionRun(X, Y, Length) opens an exact-length window.
+  It is used for all fixed-length streamed columns:
+    ui/helper.c - 8, 10, 12 and 14 pixel streams
+    ui/font.c   - 16 pixel streams
+    ui/menu.c   - 16 pixel stream
+
+The earlier LCD_X_OFFSET = -1 was used only during visual testing.
+After the exact-length stream fix, offset 0 aligns the GC9106 display
+pixel-perfect with the legacy ST7735S display.
+
+No font bitmap, VFO layout, rectangle/fill, or UI coordinate hacks are
+required for the GC9106.
+
+M7OCM
+31 August 2026

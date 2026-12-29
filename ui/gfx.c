@@ -30,23 +30,42 @@ uint16_t COLOR_GREY;
 
 void DISPLAY_FillColor(uint16_t Color)
 {
-	uint16_t i;
+	uint32_t i;
 
-	ST7735S_SetPosition(0, 0);
-	for (i = 0; i < (160 * 128); i++) {
+	// Full 160x128 UI-space window in one shot, then a single flat
+	// burst. The previous version opened a window via
+	// ST7735S_SetPosition(0,0), which per its own design is only ever
+	// one row tall, then tried to stream 20480 pixels into it. Per
+	// GC9106's documented column/page wraparound rules, once that one
+	// row fills, the counter has nowhere else to go -- the window's
+	// own page range was just that single row -- so it kept
+	// re-filling row 159 instead of ever reaching the other 159 rows.
+	// This never actually cleared the whole screen. Using the real 2D
+	// window here instead.
+	ST7735S_SetAddrWindow(0, 0, 159, 127);
+	for (i = 0; i < (160UL * 128UL); i++) {
 		ST7735S_SendU16(Color);
 	}
 }
 
 void DISPLAY_Fill(uint8_t X0, uint8_t X1, uint8_t Y0, uint8_t Y1, uint16_t Color)
 {
-	uint8_t y;
+	uint32_t count = (uint32_t)(X1 - X0 + 1) * (uint32_t)(Y1 - Y0 + 1);
 
-	for (; X0 <= X1; X0++) {
-		ST7735S_SetPosition(X0, Y0);
-		for (y = Y0; y <= Y1; y++) {
-			ST7735S_SendU16(Color);
-		}
+	// One window covering the whole rectangle, one flat burst --
+	// instead of the previous per-column loop, which opened a fresh
+	// window (fresh CASET/RASET/RAMWR command sequence) for every
+	// single column and only ever burst more than 1 pixel when the
+	// rectangle was taller than it was wide. Every horizontal line,
+	// divider, status bar, and S-meter pip is wider than tall, so
+	// none of them ever got a real multi-pixel burst -- each pixel
+	// was an isolated, one-off write. Multi-pixel bursts through one
+	// open window are the pattern that's confirmed working
+	// everywhere else (glyphs, vertical lines); this makes fills use
+	// that same pattern regardless of the rectangle's shape.
+	ST7735S_SetAddrWindow(X0, Y0, X1, Y1);
+	while (count--) {
+		ST7735S_SendU16(Color);
 	}
 }
 
@@ -65,17 +84,21 @@ void UI_SetColors(uint8_t DarkMode)
 	if (DarkMode) {
 		COLOR_BACKGROUND = COLOR_RGB( 0,  0,  0);
 		COLOR_FOREGROUND = COLOR_RGB(31, 63, 31);
+		
 	} else {
 		COLOR_BACKGROUND = COLOR_RGB(31, 63, 31);
 		COLOR_FOREGROUND = COLOR_RGB( 0,  0,  0);
+
 	}
-	COLOR_RED   = COLOR_RGB(31,  0,  0);
-	COLOR_GREEN = COLOR_RGB( 0, 63,  0);
-	COLOR_BLUE  = COLOR_RGB( 0,  0, 31);
+	COLOR_RED   = COLOR_RGB(28,  9,  4);
+	COLOR_GREEN = COLOR_RGB( 9, 52,  4);
+	COLOR_BLUE  = COLOR_RGB( 4,  9, 28);
 	COLOR_GREY  = COLOR_RGB(16, 32, 16);
+	//COLOR_WHITE  = COLOR_RGB(31, 63, 31);
 
 	gColorBackground = COLOR_BACKGROUND;
 	gColorForeground = COLOR_FOREGROUND;
-
+	
 	DISPLAY_FillColor(COLOR_BACKGROUND);
 }
+

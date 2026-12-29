@@ -69,7 +69,11 @@ void SCHEDULER_Init(void)
 
 	tmr_para_init_ex0(&init);
 	init.period = 999;
-	init.division = 72;
+	// REVERTED: back to 72 to match the reverted 72MHz core clock
+	// (see crm_72mhz_revert.c). 120,000,000/72 gave the 0.6ms-tick bug;
+	// at 72MHz this is correct again: 72,000,000/72 = 1,000,000 Hz,
+	// /1000 counts = true 1ms/overflow.
+	init.division = 72;// reverted from 120 (was only correct for 120MHz)
 	init.clock_division = TMR_CLOCK_DIV1;
 	init.count_mode = TMR_COUNT_UP;
 	tmr_reset_ex0(TMR1, &init);
@@ -105,6 +109,9 @@ void HandlerTMR1_BRK_OVF_TRG_HALL(void)
 	if (gAmFixCountdown) {
 		gAmFixCountdown--;
 	}
+	// AM Fix hold-timer countdown, encapsulated in am-fix.c alongside
+	// the stuck-state watchdog timer.
+	AM_fix_tick();
 	#endif
 	if (gIncomingTimer) {
 		gIncomingTimer--;

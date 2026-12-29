@@ -5,25 +5,24 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *     http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
  *
- *     Unless required by applicable law or agreed to in writing, software
- *     distributed under the License is distributed on an "AS IS" BASIS,
- *     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- *     See the License for the specific language governing permissions and
- *     limitations under the License.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 
+#include "app/css.h"
 #include "app/flashlight.h"
-#ifdef ENABLE_FM_RADIO
-	#include "app/fm.h"
-#endif
+#include "app/fm.h"
 #include "app/lock.h"
 #include "app/radio.h"
-#ifdef ENABLE_FM_RADIO
-	#include "app/fm.h"
-#endif
 #include "app/menu.h"
+#ifdef ENABLE_AM_FIX
+	#include "task/am-fix.h"
+#endif
 #ifdef ENABLE_REGISTER_EDIT
 	#include "app/regedit.h"
 #endif
@@ -62,23 +61,23 @@ void SetDefaultKeyShortcuts(uint8_t IncludeSideKeys) {
 	if (IncludeSideKeys) {
 		gSettings.Actions[0] = ACTION_FREQUENCY_DETECT;			//Side 1 long
 		gSettings.Actions[1] = ACTION_MONITOR;					//Side 1 short
-		gSettings.Actions[2] = ACTION_FLASHLIGHT;				//Side 2 long
-		gSettings.Actions[3] = ACTION_ROGER_BEEP;				//Side 2 short
+		gSettings.Actions[2] = ACTION_SPECTRUM;					//Side 2 long
+		gSettings.Actions[3] = ACTION_SCAN;						//Side 2 short
 	}
 
 	gExtendedSettings.KeyShortcut[0] = ACTION_FM_RADIO;			//0 key long
-	gExtendedSettings.KeyShortcut[1] = ACTION_SCAN;				//1 key long
-	gExtendedSettings.KeyShortcut[2] = ACTION_AM_FIX;			//2 key long
-	gExtendedSettings.KeyShortcut[3] = ACTION_VOX;				//3 key long
+	gExtendedSettings.KeyShortcut[1] = ACTION_FREQ_STEP;		//1 key long
+	gExtendedSettings.KeyShortcut[2] = ACTION_MODULATION;		//2 key long
+	gExtendedSettings.KeyShortcut[3] = ACTION_BAND_WIDTH;	    //3 key long
 	gExtendedSettings.KeyShortcut[4] = ACTION_TX_POWER;			//4 key long
-	gExtendedSettings.KeyShortcut[5] = ACTION_SQ_LEVEL;			//5 key long
+	gExtendedSettings.KeyShortcut[5] = ACTION_AM_FIX;			//5 key long
 	gExtendedSettings.KeyShortcut[6] = ACTION_DUAL_STANDBY;		//6 key long
-	gExtendedSettings.KeyShortcut[7] = ACTION_BACKLIGHT;		//7 key long
-	gExtendedSettings.KeyShortcut[8] = ACTION_FREQ_STEP;		//8 key long
-	gExtendedSettings.KeyShortcut[9] = ACTION_PRESET_CHANNEL;	//9 key long
+	gExtendedSettings.KeyShortcut[7] = ACTION_REPEATER_MODE;  	//7 key long
+	gExtendedSettings.KeyShortcut[8] = ACTION_DTMF_DECODE;		//8 key long
+	gExtendedSettings.KeyShortcut[9] = ACTION_TOGGLE_SCANLIST;	//9 key long
 	gExtendedSettings.KeyShortcut[10] = ACTION_TX_FREQ;			//* key long
 	gExtendedSettings.KeyShortcut[11] = ACTION_LOCK;			//# key long
-	gExtendedSettings.KeyShortcut[12] = ACTION_DTMF_DECODE;		//Menu key long
+	gExtendedSettings.KeyShortcut[12] = ACTION_SQ_LEVEL;	    //Menu key long
 	gExtendedSettings.KeyShortcut[13] = ACTION_DUAL_DISPLAY;	//Exit key long
 
 	SETTINGS_SaveGlobals();
@@ -117,8 +116,7 @@ void KeypressAction(uint8_t Action) {
 		return;
 	}
 
-
-#ifdef ENABLE_KEEP_MONITOR_MODE_UP_DN
+	#ifdef ENABLE_KEEP_MONITOR_MODE_UP_DN
 	if (gMonitorMode && Action == ACTION_MONITOR) {
 #else
 	if (gMonitorMode) {
@@ -143,11 +141,7 @@ void KeypressAction(uint8_t Action) {
 				break;
 
 			case ACTION_FREQUENCY_DETECT:
-				if (!gSettings.bFLock
-#ifdef ENABLE_FM_RADIO			
-					&& gFM_Mode == FM_MODE_OFF
-#endif
-				) {
+				if (!gSettings.bFLock && gFM_Mode == FM_MODE_OFF) {
 					gInputBoxWriteIndex = 0;
 					KEY_LongPressed = false;
 					RADIO_FrequencyDetect();
@@ -230,14 +224,19 @@ void KeypressAction(uint8_t Action) {
 				break;
 
 			case ACTION_SCAN:
-				gScanStartFreqOrChannel = gSettings.WorkMode ? gSettings.VfoChNo[gSettings.CurrentVfo] : gVfoInfo[gSettings.CurrentVfo].Frequency;
-				gScanLastRxFreqOrChannel = gScanStartFreqOrChannel;
 				RADIO_CancelMode();
 				gManualScanDirection = gSettings.ScanDirection;
 				gScannerMode ^= 1;
 				bBeep740 = gScannerMode;
-				SCANNER_Countdown = gExtendedSettings.ScanDelay;
-				UI_DrawScan();
+				
+				// Dynamic initialization delay on user toggle
+				if (gVfoState[gSettings.CurrentVfo].RX.CodeType != CODE_TYPE_OFF) {
+					SCANNER_Countdown = 250;
+				} else {
+					SCANNER_Countdown = 65;
+				}
+
+				UI_DrawScan();  
 				break;
 
 			case ACTION_FLASHLIGHT:
@@ -246,26 +245,25 @@ void KeypressAction(uint8_t Action) {
 				}
 				break;
 
-#ifdef ENABLE_FM_RADIO
 			case ACTION_FM_RADIO:
 				if (gFM_Mode == FM_MODE_OFF) {
 					RADIO_DisableSaveMode();
-					if (gSettings.DualStandby) {
+					if (gSettings.DualDisplay) {
 						RADIO_Tune(gSettings.CurrentVfo);
 						gIdleMode = IDLE_MODE_DUAL_STANDBY;
 					}
 					FM_Play();
 				} else {
 					FM_Disable(FM_MODE_OFF);
+					gColorForeground = COLOR_FOREGROUND;
+					UI_DrawSmallString(12, 86, "       ", 7);
 				}
 				break;
-#endif
 
 			case ACTION_AM_FIX:
 #ifdef ENABLE_AM_FIX
-				BK4819_RestoreGainSettings();
-				gExtendedSettings.AmFixEnabled = !gExtendedSettings.AmFixEnabled;
-				SETTINGS_SaveGlobals();
+				RADIO_CancelMode();
+				AM_FIX_ToggleEnabled();
 				UI_DrawDialogText(DIALOG_AM_FIX, gExtendedSettings.AmFixEnabled);
 #endif
 				break;
@@ -279,7 +277,13 @@ void KeypressAction(uint8_t Action) {
 					RADIO_EndTX();
 					VOX_IsTransmitting = false;
 				}
-				UI_DrawStatusIcon(80, ICON_VOX, gSettings.Vox, COLOR_FOREGROUND);
+				if (gSettings.Vox == true) {
+				gColorForeground = COLOR_FOREGROUND;
+				UI_DrawSmallString(70, 86, "V", 1); 
+				} else {
+				gColorForeground = COLOR_FOREGROUND;
+				UI_DrawSmallString(70, 86, " ", 1);
+				}
 				UI_DrawDialogText(DIALOG_VOX, gSettings.Vox);
 				break;
 
@@ -304,13 +308,23 @@ void KeypressAction(uint8_t Action) {
 				break;
 
 			case ACTION_DUAL_STANDBY:
-				RADIO_CancelMode();
-				gSettings.DualStandby ^= 1;
-				RADIO_Tune(gSettings.CurrentVfo);
-				SETTINGS_SaveGlobals();
-				gIdleMode = IDLE_MODE_OFF;
-				UI_DrawStatusIcon(56, ICON_DUAL_WATCH, gSettings.DualStandby, COLOR_FOREGROUND);
-				UI_DrawDialogText(DIALOG_DUAL_STANDBY, gSettings.DualStandby);
+				if (gSettings.DualDisplay) {
+					RADIO_CancelMode();
+					gSettings.DualStandby ^= 1;
+					RADIO_Tune(gSettings.CurrentVfo);
+					SETTINGS_SaveGlobals();
+					gIdleMode = IDLE_MODE_OFF;
+					
+					if (gSettings.DualStandby == true) {
+						gColorForeground = COLOR_FOREGROUND;
+						UI_DrawSmallString(114, 86, "D", 1); 
+					} else {
+						// Removed the accidental gSettings.DualDisplay = false;
+						gColorForeground = COLOR_FOREGROUND;
+						UI_DrawSmallString(114, 86, " ", 1);
+					}
+					UI_DrawDialogText(DIALOG_DUAL_STANDBY, gSettings.DualStandby);
+				}
 				break;
 
 			case ACTION_BACKLIGHT:
@@ -332,19 +346,24 @@ void KeypressAction(uint8_t Action) {
 				break;
 
 			case ACTION_TOGGLE_SCANLIST:
+				RADIO_CancelMode();
 				if (gSettings.WorkMode && !gExtendedSettings.ScanAll) {
 					gVfoState[gSettings.CurrentVfo].IsInscanList ^= (1 << gExtendedSettings.CurrentScanList);
 					CHANNELS_SaveVfo();
 					UI_DrawDialogText(DIALOG_TOGGLE_SCANLIST, ((gVfoState[gSettings.CurrentVfo].IsInscanList >> gExtendedSettings.CurrentScanList) & 1));
 				}
 				break;
-
-			case ACTION_DTMF_DECODE:
-#ifdef ENABLE_FM_RADIO
+				
+				case ACTION_DTMF_DECODE:
 				if (gFM_Mode != FM_MODE_OFF) {
 					return;
 				}
-#endif
+				
+				if (!gSettings.DualDisplay) {
+					BEEP_Play(440, 4, 80);
+					return;
+				}
+
 				if (!gDTMF_InputMode) {
 					if (gRadioMode == RADIO_MODE_RX) {
 						return;
@@ -365,13 +384,17 @@ void KeypressAction(uint8_t Action) {
 				}
 				break;
 
-			case ACTION_DUAL_DISPLAY:
-#ifdef ENABLE_FM_RADIO
+			 case ACTION_DUAL_DISPLAY:
 				if (gFM_Mode != FM_MODE_OFF) {
 					return;
 				}
-#endif
 				gSettings.DualDisplay ^= 1;
+				if (!gSettings.DualDisplay) {
+					gSettings.DualStandby = false;
+					gColorForeground = COLOR_FOREGROUND;
+					UI_DrawSmallString(114, 86, " ", 1);
+				}
+
 				SETTINGS_SaveGlobals();
 				VOX_Timer = 0;
 				UI_DrawMain(true);
@@ -391,6 +414,7 @@ void KeypressAction(uint8_t Action) {
 				break;
 
 			case ACTION_BEEP:
+			    RADIO_CancelMode();
 				gSettings.KeyBeep ^= 1;
 				SETTINGS_SaveGlobals();
 				UI_DrawDialogText(DIALOG_KEY_BEEP, gSettings.KeyBeep);
@@ -402,14 +426,17 @@ void KeypressAction(uint8_t Action) {
 		        UI_SetColors(gExtendedSettings.DarkMode);
                 UI_DrawMain(FALSE);
                 break;
-			
-			case ACTION_AGC_MODE:
+				
+				case ACTION_AGC_MODE:
 				BK4819_ToggleAGCMode();
 				UI_DrawVoltage(!gCurrentVfo);
 				break;
-	
+			
 #ifdef ENABLE_SPECTRUM
 			case ACTION_SPECTRUM:
+				if (gFM_Mode != FM_MODE_OFF) {
+					return;
+				}
 				gInputBoxWriteIndex = 0;
 				APP_Spectrum();
 				break;
@@ -417,20 +444,43 @@ void KeypressAction(uint8_t Action) {
 
 #ifdef ENABLE_REGISTER_EDIT
 			case ACTION_REG_EDIT:
-				APP_RegEdit();
+				APP_RegEdit(0);
 				break;
 #endif
 
 			case ACTION_MODULATION:
-				gMenuIndex = MENU_MODULATION;
-				DISPLAY_Fill(0, 159, 1, 81, COLOR_BACKGROUND);
-				MENU_DrawSetting();
+			    RADIO_CancelMode();
+				gVfoState[gSettings.CurrentVfo].gModulationType = (gVfoState[gSettings.CurrentVfo].gModulationType + 1) % 4;
+				UI_DrawVfo(gSettings.CurrentVfo);
+				CHANNELS_SaveVfo();
 				break;
 
-			case ACTION_BANDWIDTH:
+			case ACTION_BAND_WIDTH:
+				RADIO_CancelMode();
 				gVfoState[gSettings.CurrentVfo].bIsNarrow ^= 1;
 				UI_DrawVfo(gSettings.CurrentVfo);
 				CHANNELS_SaveVfo();
+				//UI_DrawDialogText(DIALOG_BAND_WIDTH, gVfoState[gSettings.CurrentVfo].bIsNarrow);
+				break;
+
+			case ACTION_TX_CTCSS_DCS:
+				gMenuIndex = MENU_TX_CTCSS_DCS;
+				DISPLAY_Fill(0, 159, 1, 81, COLOR_BACKGROUND);
+				MENU_DrawSetting();
+				break;
+				
+			case ACTION_TX_PRIORITY:
+			    RADIO_CancelMode();
+				gSettings.TxPriority ^= 1;
+				SETTINGS_SaveGlobals();
+				UI_DrawDialogText(DIALOG_TX_PRIORITY, gSettings.TxPriority);
+				break;
+
+			case ACTION_TX_PROHIBIT:
+				RADIO_CancelMode();
+				gExtendedSettings.TxProhibit ^= 1;
+				SETTINGS_SaveGlobals();
+				UI_DrawDialogText(DIALOG_PROHIBIT_TX, gExtendedSettings.TxProhibit);
 				break;
 		}
 	}

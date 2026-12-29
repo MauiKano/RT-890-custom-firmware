@@ -23,6 +23,15 @@ enum {
 	// GPIO A
 	BOARD_GPIOA_LCD_SCL     = GPIO_PINS_0,
 	BOARD_GPIOA_LCD_SDA     = GPIO_PINS_4,
+	// NOTE: despite the name, this pin is toggled at runtime (screen
+	// timeout/wake, backlight menu action) WITHOUT ever re-running the
+	// LCD init sequence afterwards. A real RESX toggle would wipe the
+	// GC9106's registers and require a full re-init, so this is more
+	// likely a backlight/panel-power enable line that was misnamed
+	// when the original ST7735S driver was written. The actual chip
+	// RESX pulse used by LCD_Init()/ST7735S_Init() is BOARD_GPIOF_LCD_RESX
+	// below. Worth confirming against the schematic; left as-is here
+	// since it's pre-existing, working behavior.
 	BOARD_GPIOA_LCD_RESX    = GPIO_PINS_5,
 
 	BOARD_GPIOA_SPEAKER     = GPIO_PINS_1,
@@ -70,6 +79,7 @@ enum {
 	BOARD_GPIOC_LCD_CS      = GPIO_PINS_15,
 
 	// GPIO F
+	BOARD_GPIOF_LCD_RESX    = GPIO_PINS_0,   // actual GC9106 hardware reset (RESX)
 	BOARD_GPIOF_LCD_DCX     = GPIO_PINS_1,
 
 	BOARD_GPIOF_KEY_SIDE1   = GPIO_PINS_7,

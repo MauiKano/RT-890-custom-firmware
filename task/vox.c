@@ -14,9 +14,7 @@
  *     limitations under the License.
  */
 
-#ifdef ENABLE_FM_RADIO
-	#include "app/fm.h"
-#endif
+#include "app/fm.h"
 #include "app/radio.h"
 #include "driver/bk4819.h"
 #include "helper/helper.h"
@@ -70,20 +68,14 @@ void VOX_Update(void)
 		if (Vox > 5000) {
 			Vox = 5000;
 		}
-#ifdef ENABLE_TX_BAR		
 		UI_DrawBar(Vox / 50, gSettings.CurrentVfo);
-#endif
 	}
 }
 
 void Task_VoxUpdate(void)
 {
 	if (gSettings.Vox && gPttLock == 0 && !gSaveMode && gScreenMode == SCREEN_MAIN && VOX_Timer == 0) {
-		if (SCHEDULER_CheckTask(TASK_VOX)
-#ifdef ENABLE_FM_RADIO
-			&& gFM_Mode == FM_MODE_OFF
-#endif
-			&& !gDTMF_InputMode) {
+		if (SCHEDULER_CheckTask(TASK_VOX) && gFM_Mode == FM_MODE_OFF && !gDTMF_InputMode) {
 			bool bFlag;
 
 			SCHEDULER_ClearTask(TASK_VOX);

@@ -22,9 +22,6 @@
 #include "driver/delay.h"
 #include "driver/key.h"
 #include "driver/uart.h"
-//MauiKano
-#include "driver/crm.h"
-//MauiKano
 #include "helper/helper.h"
 #include "misc.h"
 #include "radio/data.h"
@@ -35,9 +32,7 @@
 #include "task/battery.h"
 #include "task/cursor.h"
 #include "task/encrypt.h"
-#ifdef ENABLE_FM_RADIO
-	#include "task/fmscanner.h"
-#endif
+#include "task/fmscanner.h"
 #include "task/idle.h"
 #include "task/incoming.h"
 #include "task/keys.h"
@@ -68,10 +63,6 @@ void Main(void)
 
 	CRM_GetCoreClock();
 	SCB->VTOR = (uint32_t)StackVector;
-//MauiKano
-	// 1. Takt auf 120 MHz hochfahren
-////        CRM_Init(); 
-//MauiKano
 	DELAY_Init();
 	DELAY_WaitMS(200);
 	HARDWARE_Init();
@@ -101,9 +92,7 @@ void Main(void)
 				Task_VoxUpdate();
 				Task_Idle();
 				Task_CheckBattery();
-#ifdef ENABLE_FM_RADIO
 				Task_CheckScannerFM();
-#endif
 #ifdef ENABLE_NOAA
 				Task_CheckNOAA();
 #endif

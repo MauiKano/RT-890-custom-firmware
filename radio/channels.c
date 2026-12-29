@@ -16,13 +16,12 @@
 
 #include <string.h>
 #include "app/css.h"
-#ifdef ENABLE_FM_RADIO
-	#include "app/fm.h"
-#endif
+#include "app/fm.h"
 #include "app/radio.h"
 #include "driver/audio.h"
 #include "driver/key.h"
 #include "driver/serial-flash.h"
+#include "driver/pins.h"
 #include "helper/inputbox.h"
 #include "misc.h"
 #include "radio/channels.h"
@@ -32,11 +31,6 @@
 	#include "ui/noaa.h"
 #endif
 #include "ui/vfo.h"
-#ifdef ENABLE_SCANLIST_DISPLAY
-#if defined(ENABLE_RX_BAR) || defined(ENABLE_TX_BAR)
-#include "ui/gfx.h"
-#endif
-#endif
 
 static const ChannelInfo_t VfoTemplate[2] = {
 	{
@@ -91,10 +85,10 @@ static const ChannelInfo_t VfoTemplate[2] = {
 };
 
 #ifdef ENABLE_NOAA
-static const ChannelInfo_t gNoaaDefaultChannels[11] = {
+static const ChannelInfo_t gNoaaDefaultChannels[3] = {
 	{
-		.RX = { .Frequency = 16255000, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.TX = { .Frequency = 16255000, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
+		.RX = { .Frequency = 16072500, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },//MCA MSI CH62
+		.TX = { .Frequency = 16072500, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
 		.Golay = 0x000000,
 
 		.Unknown0 = 0,
@@ -117,8 +111,8 @@ static const ChannelInfo_t gNoaaDefaultChannels[11] = {
 		.Name = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF },
 	},
 	{
-		.RX = { .Frequency = 16240000, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.TX = { .Frequency = 16240000, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
+		.RX = { .Frequency = 16077500, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },//MCA MSI CH63
+		.TX = { .Frequency = 16077500, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
 		.Golay = 0x000000,
 
 		.Unknown0 = 0,
@@ -141,8 +135,8 @@ static const ChannelInfo_t gNoaaDefaultChannels[11] = {
 		.Name = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF },
 	},
 	{
-		.RX = { .Frequency = 16247500, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.TX = { .Frequency = 16247500, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
+		.RX = { .Frequency = 16082500, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },//MCA MSI CH64
+		.TX = { .Frequency = 16082500, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
 		.Golay = 0x000000,
 
 		.Unknown0 = 0,
@@ -163,203 +157,30 @@ static const ChannelInfo_t gNoaaDefaultChannels[11] = {
 		._0x14 = 0xFF,
 		._0x15 = 0xFF,
 		.Name = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF },
-	},
-	{
-		.RX = { .Frequency = 16242500, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.TX = { .Frequency = 16242500, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.Golay = 0x000000,
-
-		.Unknown0 = 0,
-		.bIs24Bit = 0,
-		.bMuteEnabled = 0,
-		.Encrypt = 0,
-
-		.Available = 0,
-		.gModulationType = 0,
-		.BCL = BUSY_LOCK_OFF,
-		.ScanAdd = 1,
-		.bIsLowPower = 0,
-		.bIsNarrow = 0,
-
-		._0x11 = 0x11,
-		.Scramble = 0x00,
-		.IsInscanList = 0xFF,
-		._0x14 = 0xFF,
-		._0x15 = 0xFF,
-		.Name = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF },
-	},
-	{
-		.RX = { .Frequency = 16245000, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.TX = { .Frequency = 16245000, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.Golay = 0x000000,
-
-		.Unknown0 = 0,
-		.bIs24Bit = 0,
-		.bMuteEnabled = 0,
-		.Encrypt = 0,
-
-		.Available = 0,
-		.gModulationType = 0,
-		.BCL = BUSY_LOCK_OFF,
-		.ScanAdd = 1,
-		.bIsLowPower = 0,
-		.bIsNarrow = 0,
-
-		._0x11 = 0x11,
-		.Scramble = 0x00,
-		.IsInscanList = 0xFF,
-		._0x14 = 0xFF,
-		._0x15 = 0xFF,
-		.Name = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF },
-	},
-	{
-		.RX = { .Frequency = 16250000, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.TX = { .Frequency = 16250000, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.Golay = 0x000000,
-
-		.Unknown0 = 0,
-		.bIs24Bit = 0,
-		.bMuteEnabled = 0,
-		.Encrypt = 0,
-
-		.Available = 0,
-		.gModulationType = 0,
-		.BCL = BUSY_LOCK_OFF,
-		.ScanAdd = 1,
-		.bIsLowPower = 0,
-		.bIsNarrow = 0,
-
-		._0x11 = 0x11,
-		.Scramble = 0x00,
-		.IsInscanList = 0xFF,
-		._0x14 = 0xFF,
-		._0x15 = 0xFF,
-		.Name = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF },
-	},
-	{
-		.RX = { .Frequency = 16252500, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.TX = { .Frequency = 16252500, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.Golay = 0x000000,
-
-		.Unknown0 = 0,
-		.bIs24Bit = 0,
-		.bMuteEnabled = 0,
-		.Encrypt = 0,
-
-		.Available = 0,
-		.gModulationType = 0,
-		.BCL = BUSY_LOCK_OFF,
-		.ScanAdd = 1,
-		.bIsLowPower = 0,
-		.bIsNarrow = 0,
-
-		._0x11 = 0x11,
-		.Scramble = 0x00,
-		.IsInscanList = 0xFF,
-		._0x14 = 0xFF,
-		._0x15 = 0xFF,
-		.Name = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF },
-	},
-	{
-		.RX = { .Frequency = 16165000, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.TX = { .Frequency = 16165000, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.Golay = 0x000000,
-
-		.Unknown0 = 0,
-		.bIs24Bit = 0,
-		.bMuteEnabled = 0,
-		.Encrypt = 0,
-
-		.Available = 0,
-		.gModulationType = 0,
-		.BCL = BUSY_LOCK_OFF,
-		.ScanAdd = 1,
-		.bIsLowPower = 0,
-		.bIsNarrow = 0,
-
-		._0x11 = 0x11,
-		.Scramble = 0x00,
-		.IsInscanList = 0xFF,
-		._0x14 = 0xFF,
-		._0x15 = 0xFF,
-		.Name = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF },
-	},
-	{
-		.RX = { .Frequency = 16177500, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.TX = { .Frequency = 16177500, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.Golay = 0x000000,
-
-		.Unknown0 = 0,
-		.bIs24Bit = 0,
-		.bMuteEnabled = 0,
-		.Encrypt = 0,
-
-		.Available = 0,
-		.gModulationType = 0,
-		.BCL = BUSY_LOCK_OFF,
-		.ScanAdd = 1,
-		.bIsLowPower = 0,
-		.bIsNarrow = 0,
-
-		._0x11 = 0x11,
-		.Scramble = 0x00,
-		.IsInscanList = 0xFF,
-		._0x14 = 0xFF,
-		._0x15 = 0xFF,
-		.Name = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF },
-	},
-	{
-		.RX = { .Frequency = 16175000, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.TX = { .Frequency = 16175000, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.Golay = 0x000000,
-
-		.Unknown0 = 0,
-		.bIs24Bit = 0,
-		.bMuteEnabled = 0,
-		.Encrypt = 0,
-
-		.Available = 0,
-		.gModulationType = 0,
-		.BCL = BUSY_LOCK_OFF,
-		.ScanAdd = 1,
-		.bIsLowPower = 0,
-		.bIsNarrow = 0,
-
-		._0x11 = 0x11,
-		.Scramble = 0x00,
-		.IsInscanList = 0xFF,
-		._0x14 = 0xFF,
-		._0x15 = 0xFF,
-		.Name = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF },
-	},
-	{
-		.RX = { .Frequency = 16200000, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.TX = { .Frequency = 16200000, .Code = 0x000, .CodeType = CODE_TYPE_OFF, },
-		.Golay = 0x000000,
-
-		.Unknown0 = 0,
-		.bIs24Bit = 0,
-		.bMuteEnabled = 0,
-		.Encrypt = 0,
-
-		.Available = 0,
-		.gModulationType = 0,
-		.BCL = BUSY_LOCK_OFF,
-		.ScanAdd = 1,
-		.bIsLowPower = 0,
-		.bIsNarrow = 0,
-
-		._0x11 = 0x11,
-		.Scramble = 0x00,
-		.IsInscanList = 0xFF,
-		._0x14 = 0xFF,
-		._0x15 = 0xFF,
-		.Name = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF },
-	},
+	},	
 };
 #endif
 
 uint16_t gFreeChannelsCount;
+
+#ifdef ENABLE_833_RETUNE
+// 8.33 kHz channel spacing uses x.x000, x.x250, x.x500, x.x750 multiples.
+// Because 1/3 is periodic in decimal, every 3rd step can land 1 unit off;
+// this function snaps the frequency back to the nearest valid boundary.
+// Works for both 8-digit (VFO) and 7-digit (spectrum) frequency representations.
+void Snap833Step(uint32_t *frequency)
+{
+	uint32_t rem = *frequency % 10;
+	if (rem == 1)
+		*frequency -= 1;      // stepping down: x1 -> x0
+	else if (rem == 9)
+		*frequency += 1;      // stepping up:   x9 -> x0
+	else if (rem == 7)
+		*frequency -= 1;      // stepping down: x7 -> x6
+	else if (rem == 4)
+		*frequency -= 1;      // stepping down: x4 -> x3
+}
+#endif
 
 bool CHANNELS_NextChannelMr(uint8_t Key, bool OnlyFromScanlist) {
 	uint16_t startChannel = gSettings.VfoChNo[gSettings.CurrentVfo];
@@ -373,13 +194,7 @@ bool CHANNELS_NextChannelMr(uint8_t Key, bool OnlyFromScanlist) {
 			return false;	// empty list
 	} while (OnlyFromScanlist && !((gVfoState[gSettings.CurrentVfo].IsInscanList >> gExtendedSettings.CurrentScanList) & 1));
 	RADIO_Tune(gSettings.CurrentVfo);
-#ifdef ENABLE_FM_RADIO
-	if (gFM_Mode < FM_MODE_PLAY) {
-#endif
 	UI_DrawVfo(gSettings.CurrentVfo);
-#ifdef ENABLE_FM_RADIO
-	}
-#endif
 	return true;
 }
 
@@ -400,8 +215,10 @@ void CHANNELS_NextChannelVfo(uint8_t Key)
 				if (pInfo->RX.Frequency > 44000000) {
 					pInfo->RX.Frequency = 10800000;
 				}
-			} else if (pInfo->RX.Frequency > 130000000) {
-				pInfo->RX.Frequency = 130000000;
+			} else if (pInfo->RX.Frequency > gExtendedSettings.ScanRangeFinish) {
+				// Wrap to Scan Start instead of the old clamp-and-stall at
+				// the hardware ceiling -- see settings.h ScanRangeFinish.
+				pInfo->RX.Frequency = gExtendedSettings.ScanRangeStart;
 			}
 		} else {
 			pInfo->RX.Frequency -= gFrequencyStep;
@@ -415,17 +232,23 @@ void CHANNELS_NextChannelVfo(uint8_t Key)
 				if (pInfo->RX.Frequency > 14600000 && pInfo->RX.Frequency < 43000000) {
 					pInfo->RX.Frequency = 14600000;
 				}
-			} else if (pInfo->RX.Frequency < 1000000) {
-				pInfo->RX.Frequency = 1000000;
+			} else if (pInfo->RX.Frequency < gExtendedSettings.ScanRangeStart) {
+				// Wrap to Scan Finish instead of the old clamp-and-stall at
+				// the hardware floor -- see settings.h ScanRangeStart.
+				pInfo->RX.Frequency = gExtendedSettings.ScanRangeFinish;
 			}
 		}
+
+		#ifdef ENABLE_833_RETUNE
+		if (gFrequencyStep == 833) {
+			uint32_t freq = pInfo->RX.Frequency;
+			Snap833Step(&freq);
+			pInfo->RX.Frequency = freq;
+		}
+		#endif
+
 		pInfo->TX.Frequency = pInfo->RX.Frequency;
 		gVfoInfo[gSettings.CurrentVfo].Frequency = pInfo->RX.Frequency;
-		// if (pInfo->RX.Frequency < 13600000) {
-		// 	pInfo->gModulationType = 1;
-		// } else {
-		// 	pInfo->gModulationType = 0;
-		// }
 	} else {
 		if (Key == KEY_UP) {
 			pInfo->TX.Frequency += gFrequencyStep;
@@ -439,8 +262,8 @@ void CHANNELS_NextChannelVfo(uint8_t Key)
 				if (pInfo->TX.Frequency > 44000000) {
 					pInfo->TX.Frequency = 10800000;
 				}
-			} else if (pInfo->TX.Frequency > 130000000) {
-				pInfo->TX.Frequency = 130000000;
+			} else if (pInfo->TX.Frequency > gExtendedSettings.ScanRangeFinish) {
+				pInfo->TX.Frequency = gExtendedSettings.ScanRangeStart;
 			}
 		} else {
 			pInfo->TX.Frequency -= gFrequencyStep;
@@ -454,19 +277,14 @@ void CHANNELS_NextChannelVfo(uint8_t Key)
 				if (pInfo->TX.Frequency > 14600000 && pInfo->TX.Frequency < 43000000) {
 					pInfo->TX.Frequency = 14600000;
 				}
-			} else if (pInfo->TX.Frequency < 1000000) {
-				pInfo->TX.Frequency = 1000000;
+			} else if (pInfo->TX.Frequency < gExtendedSettings.ScanRangeStart) {
+				pInfo->TX.Frequency = gExtendedSettings.ScanRangeFinish;
 			}
 		}
 		gVfoInfo[gSettings.CurrentVfo].Frequency = pInfo->TX.Frequency;
 	}
-#ifdef ENABLE_FM_RADIO
-	if (gFM_Mode < FM_MODE_PLAY) {
-#endif
-		UI_DrawVfo(gSettings.CurrentVfo);
-#ifdef ENABLE_FM_RADIO
-	}
-#endif
+
+	UI_DrawVfo(gSettings.CurrentVfo);
 }
 
 #ifdef ENABLE_NOAA
@@ -476,9 +294,9 @@ void CHANNELS_NextNOAA(uint8_t Key)
 		RADIO_EndAudio();
 	}
 	if (Key == KEY_UP) {
-		gNOAA_ChannelNow = (gNOAA_ChannelNow + 1) % 11;
+		gNOAA_ChannelNow = (gNOAA_ChannelNow + 1) % 3;
 	} else {
-		gNOAA_ChannelNow = (gNOAA_ChannelNow + 10) % 11;
+		gNOAA_ChannelNow = (gNOAA_ChannelNow + 2) % 3;
 	}
 	UI_DrawNOAA(gNOAA_ChannelNow);
 	CHANNELS_SetNoaaChannel(gNOAA_ChannelNow);
@@ -501,9 +319,7 @@ void CHANNELS_NextFM(uint8_t Key)
 	}
 	SETTINGS_SaveGlobals();
 	UI_DrawFMFrequency(gSettings.FmFrequency);
-#ifdef ENABLE_FM_RADIO
 	FM_Play();
-#endif
 }
 
 void CHANNELS_UpdateChannel(void)
@@ -552,19 +368,18 @@ void CHANNELS_UpdateVFO(void)
 void CHANNELS_UpdateVFOFreq(uint32_t Frequency)
 {
 	if (
-			(!gSettings.bFLock && (Frequency >= 1000000  && Frequency <= 130000000)) ||
-			(gSettings.bFLock && (
-					(Frequency >= 14400000 && Frequency <= 14600000) ||
-					(Frequency >= 43000000 && Frequency <= 44000000) ||
-					(Frequency >= 10800000 && Frequency <= 13600000)))
-			) {
+		(!gSettings.bFLock && (Frequency >= 1000000  && Frequency <= 130000000)) ||
+		(gSettings.bFLock && (
+				(Frequency >= 14400000 && Frequency <= 14600000) ||
+				(Frequency >= 43000000 && Frequency <= 44000000) ||
+				(Frequency >= 10800000 && Frequency <= 13600000)))
+		) {
 		if (!gFrequencyReverse) {
+			#ifdef ENABLE_833_RETUNE
+			if (gFrequencyStep == 833)
+				Snap833Step(&Frequency);
+			#endif
 			gVfoState[gSettings.CurrentVfo].RX.Frequency = Frequency;
-			// if (Frequency < 13600000) {
-			// 	gVfoState[gSettings.CurrentVfo].gModulationType = 1;
-			// } else {
-			// 	gVfoState[gSettings.CurrentVfo].gModulationType = 0;
-			// }
 		}
 		gVfoState[gSettings.CurrentVfo].TX.Frequency = Frequency;
 		CHANNELS_SaveChannel(gSettings.CurrentVfo ? 1000 : 999, &gVfoState[gSettings.CurrentVfo]);
@@ -654,15 +469,6 @@ void CHANNELS_LoadVfoMode(void)
 
 void CHANNELS_LoadWorkMode(void)
 {
-#ifdef ENABLE_SCANLIST_DISPLAY
-#if defined(ENABLE_RX_BAR) || defined(ENABLE_TX_BAR)
-
-	DISPLAY_Fill(20, 127, 43 - (gSettings.CurrentVfo * 41), 49 - (gSettings.CurrentVfo * 41), COLOR_BACKGROUND);
-	if (gSettings.DualDisplay) {
-		DISPLAY_Fill(20, 127, 43 - ((1 - gSettings.CurrentVfo) * 41), 49 - ((1 - gSettings.CurrentVfo) * 41), COLOR_BACKGROUND);
-	}
-#endif
-#endif
 	if (CHANNELS_LoadChannel(gSettings.VfoChNo[0], 0)) {
 		gSettings.VfoChNo[0] = CHANNELS_GetChannelUp(gSettings.VfoChNo[0], 0);
 		SETTINGS_SaveGlobals();
@@ -727,4 +533,3 @@ void CHANNELS_SaveVfo(void)
 
 	RADIO_Tune(gSettings.CurrentVfo);
 }
-

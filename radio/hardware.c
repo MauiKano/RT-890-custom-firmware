@@ -95,12 +95,12 @@ static void InitGPIO(void)
 	gpio_bits_set(GPIOC, BOARD_GPIOC_BK1080_SEN);
 
 	// GPIO F
-	init.gpio_pins = GPIO_PINS_0 | BOARD_GPIOF_LCD_DCX;
+	init.gpio_pins = BOARD_GPIOF_LCD_RESX | BOARD_GPIOF_LCD_DCX;
 
 	gpio_init(GPIOF, &init);
 
 	gpio_bits_reset(GPIOF, BOARD_GPIOF_LCD_DCX);
-	gpio_bits_reset(GPIOF, GPIO_PINS_0);
+	gpio_bits_reset(GPIOF, BOARD_GPIOF_LCD_RESX);
 
 	// GPIO A
 	init.gpio_pins = BOARD_GPIOA_KEY_ROW3 | BOARD_GPIOA_KEY_ROW0 | BOARD_GPIOA_KEY_SIDE2;

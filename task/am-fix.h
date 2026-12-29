@@ -23,10 +23,17 @@
 #ifdef ENABLE_AM_FIX
 	extern int16_t rssi_gain_diff[2];
     extern uint16_t gAmFixCountdown;
+	extern volatile uint16_t hold_counter[2];
 
 	void AM_fix_init(void);
 	void AM_fix_reset(const int vfo);
 	void Task_AM_fix(void);
+	void AM_fix_tick(void);
+	// Shared by regedit.c (Key 5) and keyaction.c (ACTION_AM_FIX) -- toggles
+	// AmFixEnabled and only calls BK4819_RestoreGainSettings() when
+	// disabling, not on every press regardless of direction (that used to
+	// be duplicated, slightly wrong, in both call sites separately).
+	void AM_FIX_ToggleEnabled(void);
 	#ifdef ENABLE_AM_FIX_SHOW_DATA
 		void AM_fix_print_data(const int vfo, char *s);
 	#endif

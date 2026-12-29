@@ -63,7 +63,6 @@ void CHANNELS_NextFM(uint8_t Key);
 void CHANNELS_UpdateChannel(void);
 void CHANNELS_UpdateVFO(void);
 void CHANNELS_UpdateVFOFreq(uint32_t Frequency);
-
 bool CHANNELS_LoadChannel(uint16_t ChNo, uint8_t Vfo);
 void CHANNELS_CheckFreeChannels(void);
 void CHANNELS_LoadVfoMode(void);
@@ -75,6 +74,10 @@ void CHANNELS_SaveChannel(uint16_t Channel, const ChannelInfo_t *pChannel);
 void CHANNELS_SetNoaaChannel(uint8_t Channel);
 #endif
 void CHANNELS_SaveVfo(void);
+
+#ifdef ENABLE_833_RETUNE
+void Snap833Step(uint32_t *frequency);
+#endif
 
 #endif
 

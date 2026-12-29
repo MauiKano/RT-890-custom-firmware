@@ -1,33 +1,24 @@
 TARGET = firmware
 
-UART_DEBUG			?= 1
-MOTO_STARTUP_TONE		?= 1
-ENABLE_AM_FIX			?= 1
-ENABLE_ALT_SQUELCH		?= 1
-ENABLE_STATUS_BAR_LINE		?= 0
-ENABLE_NOAA			?= 0
-ENABLE_RX_BAR			?= 1
-ENABLE_TX_BAR			?= 1
-ENABLE_SLOWER_RSSI_TIMER	?= 1
-ENABLE_SPECTRUM			?= 1
-ENABLE_KEEP_MONITOR_MODE_UP_DN	?= 0
-PCB_VER_2_1			?= 1
-
-
+UART_DEBUG				 ?= 0
+MOTO_STARTUP_TONE		 ?= 0
+ENABLE_AM_FIX			 ?= 1
+ENABLE_ALT_SQUELCH		 ?= 0
+ENABLE_NOAA				 ?= 0
+ENABLE_SPECTRUM			 ?= 1
 # Spectrum presets - 1.4 kB
-ENABLE_SPECTRUM_PRESETS		?= 0
+ENABLE_SPECTRUM_PRESETS	 ?= 0
 # FM radio = 2.6 kB
-ENABLE_FM_RADIO			?= 0
-# enable REGA ZVEI call in switzerland
-ENABLE_REGA			?=1
+ENABLE_FM_RADIO			 ?= 1
 # Register Editor = .5 kB
-ENABLE_REGISTER_EDIT		?= 1
-# Scanlist membership display - 252 B
-ENABLE_SCANLIST_DISPLAY		?= 1
+ENABLE_REGISTER_EDIT	 ?= 1
 # Space saving options
-ENABLE_LTO			?= 0
-ENABLE_OPTIMIZED		?= 0
-
+ENABLE_LTO				 ?= 1
+ENABLE_OPTIMIZED		 ?= 1
+ENABLE_SLOWER_RSSI_TIMER ?= 1
+ENABLE_833_RETUNE        ?= 1
+ENABLE_KEEP_MONITOR_MODE_UP_DN	?= 1
+# PCB_VER_2_1 ?= 0  # Retired: now runtime-selectable via PCB Revision menu item
 
 OBJS =
 # Startup files
@@ -59,6 +50,7 @@ OBJS += driver/pwm.o
 OBJS += driver/serial-flash.o
 OBJS += driver/speaker.o
 OBJS += driver/st7735s.o
+OBJS += driver/gc9106.o
 OBJS += driver/uart.o
 
 # "App" logic
@@ -66,9 +58,6 @@ OBJS += app/css.o
 OBJS += app/flashlight.o
 ifeq ($(ENABLE_FM_RADIO), 1)
 	OBJS += app/fm.o
-endif
-ifeq ($(ENABLE_REGA), 1)
-        OBJS += app/rega.o
 endif
 OBJS += app/lock.o
 OBJS += app/menu.o
@@ -214,9 +203,9 @@ endif
 ifeq ($(ENABLE_AM_FIX),1)
 	CFLAGS += -DENABLE_AM_FIX
 endif
-ifeq ($(PCB_VER_2_1),1)
-	CFLAGS += -DPCB_VER_2_1
-endif
+# ifeq ($(PCB_VER_2_1),1)  # Retired: runtime-selectable
+# 	CFLAGS += -DPCB_VER_2_1
+#endif
 ifeq ($(ENABLE_ALT_SQUELCH),1)
 	CFLAGS += -DENABLE_ALT_SQUELCH
 endif
@@ -238,28 +227,15 @@ endif
 ifeq ($(ENABLE_FM_RADIO), 1)
 	CFLAGS += -DENABLE_FM_RADIO
 endif
-ifeq ($(ENABLE_REGA), 1)
-        CFLAGS += -DENABLE_REGA
-endif
 ifeq ($(ENABLE_SLOWER_RSSI_TIMER), 1)
 	CFLAGS += -DENABLE_SLOWER_RSSI_TIMER
 endif
-ifeq ($(ENABLE_RX_BAR), 1)
-	CFLAGS += -DENABLE_RX_BAR
-endif
-ifeq ($(ENABLE_TX_BAR), 1)
-	CFLAGS += -DENABLE_TX_BAR
-endif
-ifeq ($(ENABLE_SCANLIST_DISPLAY), 1)
-	CFLAGS += -DENABLE_SCANLIST_DISPLAY
+ifeq ($(ENABLE_833_RETUNE), 1)
+	CFLAGS += -DENABLE_833_RETUNE
 endif
 ifeq ($(ENABLE_KEEP_MONITOR_MODE_UP_DN), 1)
 	CFLAGS += -DENABLE_KEEP_MONITOR_MODE_UP_DN
 endif
-ifeq ($(ENABLE_STATUS_BAR_LINE), 1)
-	CFLAGS += -DENABLE_STATUS_BAR_LINE
-endif
-
 
 all: $(TARGET)
 	$(OBJCOPY) -O binary $< $<.bin

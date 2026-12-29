@@ -1,3 +1,19 @@
+/* Copyright 2023 Dual Tachyon
+ * https://github.com/DualTachyon
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *     Unless required by applicable law or agreed to in writing, software
+ *     distributed under the License is distributed on an "AS IS" BASIS,
+ *     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *     See the License for the specific language governing permissions and
+ *     limitations under the License.
+ */
+
 #include <string.h>
 #include "app/menu.h"
 #include "app/radio.h"
@@ -97,7 +113,7 @@ static void UpDownEx(char c)
 		String[i] = c + (i / 2) + ' ';
 	}
 	DISPLAY_Fill(1, 158, 1, 19, gColorBackground);
-	gColorForeground = COLOR_RED;
+	gColorForeground = COLOR_FOREGROUND;
 	UI_DrawString(4, 18, String, 15);
 	gColorForeground = COLOR_FOREGROUND;
 }
@@ -138,7 +154,7 @@ static void DrawT9Sequence(char c)
 		String[14] = c + 3 + ' ';
 	}
 	DISPLAY_Fill(1, 158, 1, 19, gColorBackground);
-	gColorForeground = COLOR_RED;
+	gColorForeground = COLOR_FOREGROUND;
 	UI_DrawString(4, 18, String, 15);
 	gColorForeground = COLOR_FOREGROUND;
 }

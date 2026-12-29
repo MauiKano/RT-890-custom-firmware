@@ -15,9 +15,7 @@
  */
 
 #include "app/css.h"
-#ifdef ENABLE_FM_RADIO
-	#include "app/fm.h"
-#endif
+#include "app/fm.h"
 #include "app/radio.h"
 #include "driver/beep.h"
 #include "driver/bk4819.h"
@@ -105,7 +103,6 @@ static void TuneCurrentVfo(void)
 	} else {
 		CSS_SetStandardCode(gVfoInfo[gCurrentVfo].CodeType, gCode, gMainVfo->Encrypt, gMainVfo->bIsNarrow);
 	}
-	BK4819_SetSquelchMode();
 	BK4819_SetSquelchGlitch(gMainVfo->bIsNarrow);
 	BK4819_SetSquelchNoise(gMainVfo->bIsNarrow);
 	BK4819_SetSquelchRSSI(gMainVfo->bIsNarrow);
@@ -147,7 +144,7 @@ static bool TuneTX(bool bUseMic)
 			BK4819_SetAFResponseCoefficients(true, true, 5);
 		}
 		EnableTxAmp(true);
-		BK4819_SetupPowerAmplifier(gMainVfo->bIsLowPower ? gTxPowerLevelLow : gTxPowerLevelHigh);
+		BK4819_SetupPowerAmplifier(gMainVfo->bIsLowPower ? gTxPowerLevelLow : gTxPowerLevelHigh, gMainVfo->TX.Frequency);
 
 		return true;
 	} else {
@@ -193,7 +190,6 @@ static void TuneNOAA(void)
 		BK4819_WriteRegister(0x51, 0x9400 | gFrequencyBandInfo.CtcssTxGainWide);
 		BK4819_WriteRegister(0x07, 0x152C);
 	}
-	BK4819_SetSquelchMode();
 	BK4819_SetSquelchGlitch(false);
 	BK4819_SetSquelchNoise(false);
 	BK4819_SetSquelchRSSI(false);
@@ -222,6 +218,12 @@ void RADIO_Init(void)
 
 	SETTINGS_LoadCalibration();
 	SETTINGS_LoadSettings();
+
+	// Dual Watch requires Dual Display — clear persisted state if mismatched
+	if (!gSettings.DualDisplay && gSettings.DualStandby) {
+		gSettings.DualStandby = 0;
+		SETTINGS_SaveGlobals();
+	}
 
 	BK4819_Init();
 	#ifdef ENABLE_AM_FIX
@@ -271,13 +273,7 @@ void RADIO_Tune(uint8_t Vfo)
 
 void RADIO_StartRX(void)
 {
-	if (gScannerMode) {
-		gScanLastRxFreqOrChannel = gSettings.WorkMode ? gSettings.VfoChNo[gSettings.CurrentVfo]
-													  : gVfoInfo[gSettings.CurrentVfo].Frequency;
-	}
-#ifdef ENABLE_FM_RADIO
 	FM_Disable(FM_MODE_STANDBY);
-#endif
 	BK4819_StartAudio();
 	if (!gFrequencyDetectMode) {
 		DTMF_ClearString();
@@ -286,7 +282,7 @@ void RADIO_StartRX(void)
 		Task_UpdateScreen();
 		SCREEN_TurnOn();
 		if (gScannerMode && gExtendedSettings.ScanResume == 2) {	// Time Operated
-			SCANNER_Countdown = 5000;
+			SCANNER_Countdown = 2500;
 		}
 		if (gScreenMode == SCREEN_MAIN && !gDTMF_InputMode && !gFlashlightMode) {
 			if (gSettings.DualDisplay == 0 && gSettings.CurrentVfo != gCurrentVfo) {
@@ -301,7 +297,7 @@ void RADIO_StartRX(void)
 			UI_DrawMainBitmap(false, gSettings.CurrentVfo);
 			UI_DrawRX(gCurrentVfo);
 		}
-		if (gMainVfo->BCL == BUSY_LOCK_CSS && !gMonitorMode) {
+		if (gMainVfo->BCL == BUSY_LOCK_CSS) {
 			PTT_SetLock(PTT_LOCK_BUSY);
 		}
 		if (gSettings.TxPriority && gSettings.CurrentVfo != gCurrentVfo) {
@@ -322,7 +318,7 @@ void RADIO_EndRX(void)
 	if (gScannerMode) {
 		switch (gExtendedSettings.ScanResume) {
 			case 1:		// Carrier Operated
-				SCANNER_Countdown = 3000;
+				SCANNER_Countdown = 5500;
 			case 2:		// Time Operated
 				gpio_bits_reset(GPIOA, BOARD_GPIOA_LED_GREEN);
 				break;
@@ -355,12 +351,10 @@ void RADIO_EndRX(void)
 		gIdleTimer = 10000;
 		PTT_ClearLock(PTT_LOCK_INCOMING);
 		PTT_ClearLock(PTT_LOCK_BUSY);
-#ifdef ENABLE_FM_RADIO
 		if (!gRedrawScreen) {
 			FM_Resume();
 		}
-#endif
-		gIncomingTimer = 1;
+		gIncomingTimer = 100; //// fixed 100
 	} else {
 		gSignalFound = true;
 		gDetectorTimer = 500;
@@ -382,7 +376,7 @@ void RADIO_EndAudio(void)
 	SPEAKER_TurnOff(SPEAKER_OWNER_RX);
 	gRxLinkCounter = 0;
 	gNoToneCounter = 0;
-	gIncomingTimer = 1;
+	gIncomingTimer = 250; ////
 #ifdef ENABLE_NOAA
 	NOAA_NextChannelCountdown = 3000;
 #endif
@@ -491,6 +485,11 @@ void RADIO_SaveCurrentVfo(void)
 
 void RADIO_StartTX(bool bUseMic)
 {
+	// TX Prohibit — block all transmission when enabled
+	if (gExtendedSettings.TxProhibit) {
+		return;
+	}
+
 	if (gRadioMode == RADIO_MODE_RX) {
 		RADIO_EndRX();
 	}
@@ -551,7 +550,7 @@ void RADIO_EndTX(void)
 	}
 	BK4819_GenTail(gMainVfo->bIsNarrow);
 	gpio_bits_reset(GPIOA, BOARD_GPIOA_LED_RED);
-	BK4819_SetupPowerAmplifier(0);
+	BK4819_SetupPowerAmplifier(0, 0);
 	TuneCurrentVfo();
 	UI_DrawSomething();
 	gBatteryTimer = 3000;

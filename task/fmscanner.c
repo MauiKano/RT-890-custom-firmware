@@ -14,9 +14,7 @@
  *     limitations under the License.
  */
 
-#ifdef ENABLE_FM_RADIO
-	#include "app/fm.h"
-#endif
+#include "app/fm.h"
 #include "driver/speaker.h"
 #include "misc.h"
 #include "radio/scheduler.h"
@@ -36,6 +34,7 @@ void Task_CheckScannerFM(void)
 		FM_Play();
 		return;
 	}
+
 	if (gFM_Mode == FM_MODE_SCROLL_UP) {
 		gSettings.FmFrequency++;
 		if (gSettings.FmFrequency > 1080) {

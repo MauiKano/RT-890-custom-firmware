@@ -18,13 +18,13 @@
 #define APP_SPECTRUM_H
 
 typedef struct Registers {
-  const char Name[10];
+  const char Name[5];
   uint8_t RegAddr;
   uint8_t Offset;
   uint16_t Mask;
   uint16_t DiplayDigits;
 } Registers;
 
-void APP_RegEdit(void);
+void APP_RegEdit(uint8_t bFromSpectrum);
 
 #endif

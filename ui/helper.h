@@ -23,7 +23,6 @@
 enum UI_Icon_t {
 	ICON_LOCK       = 0x0008U,
 	ICON_BELL       = 0x080AU,
-	ICON_SCAN       = 0x120DU,
 	ICON_DUAL_WATCH = 0x1F11U,
 	ICON_BATTERY    = 0x3013U,
 	ICON_VOX        = 0x4318U,
@@ -80,9 +79,6 @@ void UI_DrawDTMFString(void);
 void UI_DrawMuteInfo(bool bIs24Bit, uint32_t Golay);
 void UI_DrawNone(void);
 void UI_DrawScan(void);
-#ifdef ENABLE_SCANLIST_DISPLAY
-void UI_DrawScanLists(uint8_t Vfo);
-#endif
 
 #endif
 

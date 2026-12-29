@@ -15,14 +15,13 @@
  */
 
 #include "app/flashlight.h"
-#ifdef ENABLE_FM_RADIO
-	#include "app/fm.h"
-#endif
+#include "app/fm.h"
 #include "app/menu.h"
 #include "app/radio.h"
 #include "driver/audio.h"
 #include "driver/beep.h"
 #include "driver/key.h"
+#include "driver/delay.h"
 #include "helper/dtmf.h"
 #include "helper/helper.h"
 #include "helper/inputbox.h"
@@ -43,7 +42,6 @@
 
 bool bBeep740;
 
-#ifdef ENABLE_FM_RADIO
 static void FM_AppendDigit(char Digit)
 {
 	if (gInputBoxWriteIndex == 0) {
@@ -60,7 +58,6 @@ static void FM_AppendDigit(char Digit)
 		FM_UpdateFrequency();
 	}
 }
-#endif
 
 static void CHANNEL_AppendDigit(char Digit)
 {
@@ -94,7 +91,7 @@ static void MAIN_KeyHandler(KEY_t Key)
 
 	VOX_Timer = 0;
 	Task_UpdateScreen();
-	if (gScannerMode && Key != KEY_UP && Key != KEY_DOWN && Key != KEY_MENU && Key != KEY_EXIT) {
+	if (gScannerMode && Key != KEY_UP && Key != KEY_DOWN) {
 		SETTINGS_SaveState();
 		return;
 	}
@@ -103,56 +100,32 @@ static void MAIN_KeyHandler(KEY_t Key)
 	case KEY_0: case KEY_1: case KEY_2: case KEY_3:
 	case KEY_4: case KEY_5: case KEY_6: case KEY_7:
 	case KEY_8: case KEY_9:
-#ifdef ENABLE_FM_RADIO
 		if (gFM_Mode < FM_MODE_SCROLL_UP) {
 			if (gFM_Mode == FM_MODE_PLAY) {
 				FM_AppendDigit(Key);
-			} else
-#endif
-			if (gSettings.WorkMode && !gFrequencyReverse) {
+			} else if (gSettings.WorkMode && !gFrequencyReverse) {
 				CHANNEL_AppendDigit(Key);
 			} else {
 				VFO_AppendDigit(Key);
 			}
 			AUDIO_PlayDigit(Key);
 			BEEP_Play(740, 2, 100);
-#ifdef ENABLE_FM_RADIO
 		}
-#endif
 		break;
 
 	case KEY_MENU:
-		if (gScannerMode) {
-			// stop scanner and restore last RX channel or frequency
-			if (gSettings.WorkMode) {
-				CHANNELS_LoadChannel(gScanLastRxFreqOrChannel, gSettings.CurrentVfo);
-				gSettings.VfoChNo[gSettings.CurrentVfo] = gScanLastRxFreqOrChannel;
-			} else {
-				gVfoInfo[gSettings.CurrentVfo].Frequency = gScanLastRxFreqOrChannel;
-				gVfoState[gSettings.CurrentVfo].RX.Frequency = gScanLastRxFreqOrChannel;
-			}
-			RADIO_Tune(gSettings.CurrentVfo);
-			UI_DrawVfo(gSettings.CurrentVfo);
-			SETTINGS_SaveState();
-			return;
-		}
 		if (gInputBoxWriteIndex == 0) {
-#ifdef ENABLE_FM_RADIO
 			if (gFM_Mode > FM_MODE_STANDBY) {
 				break;
 			}
-#endif
 			gFrequencyReverse = false;
 			MENU_Redraw(true);
 		} else {
 			INPUTBOX_Pad(gInputBoxWriteIndex, 0);
-#ifdef ENABLE_FM_RADIO
 			if (gFM_Mode == FM_MODE_PLAY) {
 				FM_UpdateFrequency();
 				UI_DrawFMFrequency(gSettings.FmFrequency);
-			} else
-#endif
-			if (gSettings.WorkMode && !gFrequencyReverse) {
+			} else if (gSettings.WorkMode && !gFrequencyReverse) {
 				CHANNELS_UpdateChannel();
 			} else {
 				CHANNELS_UpdateVFO();
@@ -164,9 +137,7 @@ static void MAIN_KeyHandler(KEY_t Key)
 	case KEY_UP:
 	case KEY_DOWN:
 		if (gInputBoxWriteIndex == 0) {
-#ifdef ENABLE_FM_RADIO
 			if (gFM_Mode < FM_MODE_PLAY) {
-#endif
 				if (!gReceptionMode) {
 					if (!gScannerMode) {
 #ifndef ENABLE_KEEP_MONITOR_MODE_UP_DN
@@ -184,9 +155,8 @@ static void MAIN_KeyHandler(KEY_t Key)
 							RADIO_Tune(gSettings.CurrentVfo);
 						}
 					} else {
-						// TODO: Logic is correct but doesn't make sense
-						// gSettings.StandbyArea = (Key + 1) & 1;
-						// SETTINGS_SaveGlobals();
+						// TODO: revisit whether gManualScanDirection should instead
+						// derive from gSettings.StandbyArea as originally intended.
 						gManualScanDirection = (Key == KEY_DOWN);
 						if (gRadioMode== RADIO_MODE_RX) {
 							gForceScan = true;
@@ -198,39 +168,20 @@ static void MAIN_KeyHandler(KEY_t Key)
 					NOAA_NextChannelCountdown = 3000;
 #endif
 				}
-#ifdef ENABLE_FM_RADIO
 			} else if (gFM_Mode == FM_MODE_PLAY) {
 				CHANNELS_NextFM(Key);
 			} else {
 				FM_Play();
 			}
-#endif
 		}
 		BEEP_Play(740, 2, 100);
 		break;
 
 	case KEY_EXIT:
-		if (gScannerMode) {
-			// stop scanner and restore initial channel or frequency
-			if (gSettings.WorkMode) {
-				CHANNELS_LoadChannel(gScanStartFreqOrChannel, gSettings.CurrentVfo);
-				gSettings.VfoChNo[gSettings.CurrentVfo] = gScanStartFreqOrChannel;
-			} else {
-				gVfoInfo[gSettings.CurrentVfo].Frequency = gScanStartFreqOrChannel;
-				gVfoState[gSettings.CurrentVfo].RX.Frequency = gScanStartFreqOrChannel;
-			}
-			RADIO_Tune(gSettings.CurrentVfo);
-			UI_DrawVfo(gSettings.CurrentVfo);
-			SETTINGS_SaveState();
-			return;
-		}
 		if (gInputBoxWriteIndex) {
-#ifdef ENABLE_FM_RADIO
 			if (gFM_Mode == FM_MODE_PLAY) {
 				RADIO_DrawFmMode();
-			} else
-#endif
-			if (gSettings.WorkMode) {
+			} else if (gSettings.WorkMode) {
 				RADIO_DrawWorkMode();
 			} else {
 				RADIO_DrawFrequencyMode();
@@ -238,9 +189,7 @@ static void MAIN_KeyHandler(KEY_t Key)
 			BEEP_Play(440, 4, 80);
 			break;
 		}
-#ifdef ENABLE_FM_RADIO
 		if (gFM_Mode < FM_MODE_PLAY) {
-#endif
 			if (gFrequencyReverse) {
 				gFrequencyReverse = false;
 				UI_DrawVfo(gSettings.CurrentVfo);
@@ -266,18 +215,14 @@ static void MAIN_KeyHandler(KEY_t Key)
 			} else {
 				BEEP_Play(440, 4, 80);
 			}
-#ifdef ENABLE_FM_RADIO
 		}
-#endif
 		break;
 
 	case KEY_STAR:
 		break;
 
 	case KEY_HASH:
-#ifdef ENABLE_FM_RADIO
 		if (gFM_Mode < FM_MODE_PLAY) {
-#endif
 			gFrequencyReverse = false;
 			RADIO_CancelMode();
 			if (gFreeChannelsCount == 0) {
@@ -305,9 +250,7 @@ static void MAIN_KeyHandler(KEY_t Key)
 			} else {
 				BEEP_Play(440, 4, 80);
 			}
-#ifdef ENABLE_FM_RADIO
 		}
-#endif
 		break;
 
 	default:
@@ -359,20 +302,14 @@ static void HandlerLong(KEY_t Key)
 	}
 
 	bBeep740 = true;
-	if (!gReceptionMode
-#ifdef ENABLE_FM_RADIO
-			&& ( gFM_Mode == FM_MODE_OFF || Key == KEY_0 || Key == KEY_HASH || Key == KEY_UP || Key == KEY_DOWN)
-#endif
-	) {
+	if (!gReceptionMode && (gFM_Mode == FM_MODE_OFF || Key == KEY_0 || Key == KEY_HASH || Key == KEY_UP || Key == KEY_DOWN)) {
 		SCREEN_TurnOn();
 		if (gScreenMode == SCREEN_MAIN) {
 			switch (Key) {
 			case KEY_UP:
 			case KEY_DOWN:
 				if (gInputBoxWriteIndex == 0) {
-#ifdef ENABLE_FM_RADIO
 					if (gFM_Mode == FM_MODE_OFF) {
-#endif
 						RADIO_CancelMode();
 						if (gSettings.WorkMode) {
 							do {
@@ -389,7 +326,6 @@ static void HandlerLong(KEY_t Key)
 							CHANNELS_LoadChannel(gSettings.CurrentVfo ? 1000 : 999, gSettings.CurrentVfo);
 						}
 						RADIO_Tune(gSettings.CurrentVfo);
-#ifdef ENABLE_FM_RADIO
 					} else {
 						if (Key == KEY_UP) {
 							gFM_Mode = FM_MODE_SCROLL_UP;
@@ -407,7 +343,6 @@ static void HandlerLong(KEY_t Key)
 						UI_DrawFMFrequency(gSettings.FmFrequency);
 						FM_SetVolume(0);
 					}
-#endif
 					bBeep740 = Key - KEY_UP;
 				}
 				break;
@@ -424,11 +359,11 @@ static void HandlerLong(KEY_t Key)
 			case KEY_9:
 				KeypressAction(gExtendedSettings.KeyShortcut[Key]);
 				break;
-
+			
 			case KEY_STAR:
 				KeypressAction(gExtendedSettings.KeyShortcut[10]);
 				break;
-
+			
 			case KEY_HASH:
 				KeypressAction(gExtendedSettings.KeyShortcut[11]);
 				break;
@@ -436,7 +371,7 @@ static void HandlerLong(KEY_t Key)
 			case KEY_MENU:
 				KeypressAction(gExtendedSettings.KeyShortcut[12]);
 				break;
-
+			
 			case KEY_EXIT:
 				KeypressAction(gExtendedSettings.KeyShortcut[13]);
 				break;
@@ -451,6 +386,7 @@ static void HandlerLong(KEY_t Key)
 			do {
 				if (gScreenMode == SCREEN_MENU) {
 					MENU_Next(Key);
+					DELAY_WaitMS(70);
 				} else if (gScreenMode == SCREEN_SETTING) {
 					MENU_ScrollSetting(Key);
 				}
@@ -507,7 +443,7 @@ void Task_CheckKeyPad(void)
 			if (KEY_KeyCounter > 10 && gRadioMode == RADIO_MODE_TX && !gEnableLocalAlarm && !gDTMF_Playing) {
 				gDTMF_Playing = true;
 				DTMF_PlayTone(Key);
-			} else if (KEY_KeyCounter > 1000) {
+			} else if (KEY_KeyCounter > 500) { // OEM 1000
 				KEY_LongPressed = true;
 				gLockTimer = 0;
 				HandlerLong(Key);
