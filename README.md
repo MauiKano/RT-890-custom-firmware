@@ -1,6 +1,6 @@
 # Radtel RT-890 (PCB 2.1Q / GC9106) — Swiss REGA Notfunk Firmware
 
-Custom firmware build based on **M7OCM Evolution-X (`PCB 2.1Q` / GalaxyCore `GC9106`)** for the early-2026 Radtel RT-890 (`AT32F421C8T7`), adding dedicated **Swiss REGA Notfunk (E-Kanal)** emergency and test calling (`161.300 MHz`, `123.0 Hz` CTCSS, ZVEI-1 5-tone selective call).
+Custom firmware build based on **[M7OCM](https://github.com/M7OCM/mono890) Evolution-X (`PCB 2.1Q` / GalaxyCore `GC9106`)** for the early-2026 Radtel RT-890 (`AT32F421C8T7`), adding dedicated **Swiss REGA Notfunk (E-Kanal)** emergency and test calling (`161.300 MHz`, `123.0 Hz` CTCSS, ZVEI-1 5-tone selective call).
 
 ---
 
@@ -113,6 +113,25 @@ If a wrong firmware update (such as an older `PCB 2.1` ST7735S updater instead o
 
 ### 4. Restoring Audio Settings & Channels (`0x3C1000`–`0x3CAFFF`)
 * If key beeps or saved channels are missing after SPI corruption, restore `Page 0x3C1` (`10` pages = `40,960` bytes) from your factory SPI backup using UART command `0x49` with the same 128-byte block structure, then unplug the K1 cable (which otherwise routes audio to the external speaker jack) and power-cycle the radio.
+
+### 5. Restoring Boot Logo (`0x3B5000`) & Settings/Channels (`0x3C1000`)
+* **Boot Logo (`0x3B5000`–`0x3BEFFF`, 10 pages = 40,960 bytes):** If the startup logo appears wrapped or garbled, restore `Page 0x3B5` from your factory SPI backup using **UART Command `0x47`** (with `OFFSET = 0x3B5000`, `SIZE = 0x00A000`, and packet header `0x47`). This erases `0x3B5000`–`0x3BEFFF` without touching calibration at `0x3BF000`.
+* **Audio Settings & Channels (`0x3C1000`–`0x3CAFFF`, 10 pages = 40,960 bytes):** Restore `Page 0x3C1` using **UART Command `0x49`** (`OFFSET = 0x3C1000`, `SIZE = 0x00A000`), then unplug the K1 cable and power-cycle the radio.
+
+### 6. Restoring Fonts (`0x31A000`), Boot Logo (`0x3B5000`), Settings (`0x3C1000`), and Voice Prompts
+Standard serial restore tools often stop early or skip resource pages unless addressed directly via the specific UART commands in `app/uart.c` while the radio is booted on the VFO screen (Normal Mode):
+
+| UART Cmd | Start Page | Pages | Byte Range | Size | Contents |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `0x40` | `0x000` | `0x2D0` (`720`) | `0x000000`–`0x2CFFFF` | `2,949,120` B | Voice prompts / resources part 1 *(allow ~35 s erase timeout on block 0)* |
+| `0x41` | `0x2D0` | `0x028` (`40`) | `0x2D0000`–`0x2F7FFF` | `163,840` B | Voice prompts part 2 |
+| `0x42` | `0x2F8` | `0x022` (`34`) | `0x2F8000`–`0x319FFF` | `139,264` B | Voice prompts / glyphs part 3 |
+| `0x43` | `0x31A` | `0x002` (`2`) | `0x31A000`–`0x31BFFF` | `8,192` B | **External 8x16 Menu ASCII font table** |
+| `0x4C` | `0x31C` | `0x099` (`153`) | `0x31C000`–`0x3B4FFF` | `626,688` B | Voice prompts part 4 |
+| `0x47` | `0x3B5` | `0x00A` (`10`) | `0x3B5000`–`0x3BEFFF` | `40,960` B | **Startup boot logo** (safe: stops right before `0x3BF000` calibration) |
+| `0x49` | `0x3C1` | `0x00A` (`10`) | `0x3C1000`–`0x3CAFFF` | `40,960` B | **Audio settings, DTMF & memory channels** |
+
+Each 128-byte packet uses the format: `[CMD, block_hi, block_lo, 128_data_bytes..., checksum_8bit]`, waiting for `0x06` (`ACK`) after each block. Unplug the K1 cable before testing speaker audio so the external jack switch does not mute the internal loudspeaker.
 
 ---
 
