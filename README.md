@@ -55,7 +55,7 @@ arm-none-eabi-size firmware
 ```
 
 ### Flash to RT-890
-1. Turn the radio **OFF**, hold **both side buttons below PTT**, and turn the power knob **ON** until the solid green bootloader LED lights up.
+1. Turn the radio **OFF**, hold **both side buttons below PTT**, and turn the power knob **ON** until the solid green bootloader LED lights up. [rt890-flash-go](https://github.com/shadowroot2/rt890-flash-go.git) or [rt-890-flash-c](https://github.com/MauiKano/rt890-flash)
 2. Flash `firmware.bin`:
    ```bash
    bin/rt890-flash-go -890 -p /dev/ttyUSB0 -fw firmware.bin

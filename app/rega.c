@@ -57,12 +57,14 @@ void REGA_TriggerTest(void)
 void REGA_TransmitZvei(const uint16_t tones[], const char message[])
 {
     ChannelInfo_t SavedVfo;
-    uint8_t SavedFLock = gSettings.bFLock;
+    uint8_t SavedWorkMode   = gSettings.WorkMode;
+    uint8_t SavedFLock      = gSettings.bFLock;
     uint8_t SavedTxProhibit = gExtendedSettings.TxProhibit;
-    bool bIsEmergency = (tones == REGA_TONES_EMERGENCY);
+    bool bIsEmergency       = (tones == REGA_TONES_EMERGENCY);
 
-    // 1. Save active VFO & temporarily allow TX on 161.300 MHz
+    // 1. Save active VFO, WorkMode (VFO vs Memory), and TX lock flags
     SavedVfo = gVfoState[gSettings.CurrentVfo];
+    gSettings.WorkMode = 0; // Temporarily switch to VFO mode so Memory channels are untouched
     gSettings.bFLock = 0;
     gExtendedSettings.TxProhibit = 0;
 
@@ -80,14 +82,14 @@ void REGA_TransmitZvei(const uint16_t tones[], const char message[])
 
     RADIO_Tune(gSettings.CurrentVfo);
 
-    // 3. Show bright RED banner for Notruf (or BLUE for Testruf) & key up TX
+    // 3. Key up transmitter & draw status banner on top
     RADIO_StartTX(false);
     DrawRegaBanner(bIsEmergency ? COLOR_RED : COLOR_BLUE, message, "161.300 MHZ ZVEI");
 
-    // 400 ms carrier + 123.0 Hz CTCSS lead-in so REGA repeaters open
+    // 400 ms carrier + 123.0 Hz CTCSS lead-in
     DELAY_WaitMS(400);
 
-    // 4. Transmit 5-tone ZVEI-1 burst (with sidetone on speaker)
+    // 4. Transmit 5-tone ZVEI-1 burst (with speaker sidetone)
     SPEAKER_TurnOn(SPEAKER_OWNER_SYSTEM);
     BK4819_EnableTone1(true);
     for (uint8_t i = 0; i < 5; i++) {
@@ -100,19 +102,20 @@ void REGA_TransmitZvei(const uint16_t tones[], const char message[])
     BK4819_SetToneFrequency(false, 0);
     SPEAKER_TurnOff(SPEAKER_OWNER_SYSTEM);
 
-    // 200 ms carrier tail with 123.0 Hz CTCSS before unkeying
     DELAY_WaitMS(200);
 
-    // 5. Switch to GREEN RX listen banner on 161.300 MHz for 6 seconds
+    // 5. Listen on 161.300 MHz RX for 6 seconds
     RADIO_EndTX();
-    DrawRegaBanner(COLOR_GREEN, "REGA RX LISTEN  ", "161.300 MHZ (6S)");
     RADIO_Tune(gSettings.CurrentVfo);
+    DrawRegaBanner(COLOR_GREEN, "REGA RX LISTEN  ", "161.300 MHZ 6S");
     DELAY_WaitMS(6000);
 
-    // 6. Restore original VFO & redraw clean monochrome VFO screen
+    // 6. Restore original VFO, WorkMode (Memory or VFO), and TX lock settings
     gVfoState[gSettings.CurrentVfo] = SavedVfo;
-    gSettings.bFLock = SavedFLock;
-    gExtendedSettings.TxProhibit = SavedTxProhibit;
+    gSettings.WorkMode              = SavedWorkMode;
+    gSettings.bFLock                = SavedFLock;
+    gExtendedSettings.TxProhibit    = SavedTxProhibit;
     RADIO_Tune(gSettings.CurrentVfo);
     UI_DrawMain(true);
 }
+
