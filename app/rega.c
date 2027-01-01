@@ -90,6 +90,8 @@ void REGA_TransmitZvei(const uint16_t tones[], const char message[])
     DELAY_WaitMS(400);
 
     // 4. Transmit 5-tone ZVEI-1 burst (with speaker sidetone)
+    // 4. Transmit 5-tone ZVEI-1 burst at clean Narrow-FM deviation (~2.0 kHz)
+    // 4. Transmit 5-tone ZVEI-1 burst (with speaker sidetone)
     SPEAKER_TurnOn(SPEAKER_OWNER_SYSTEM);
     BK4819_EnableTone1(true);
     for (uint8_t i = 0; i < 5; i++) {
