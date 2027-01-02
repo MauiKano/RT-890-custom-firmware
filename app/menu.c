@@ -17,6 +17,7 @@
 #include "app/css.h"
 #include "app/menu.h"
 #include "app/radio.h"
+#include "app/rega.h"
 #include "app/t9.h"
 #include "driver/audio.h"
 #include "driver/beep.h"
@@ -132,6 +133,10 @@ static const char Menu[][14] = {
 	// --- GROUP 10: System ---
 	"Reboot        ",
 	"Firmware      ",
+#ifdef ENABLE_REGA
+	"REGA Notruf   ",
+	"REGA Testruf  ",
+#endif
 };
 
 static const ChannelInfo_t EmptyChannel = {
@@ -829,7 +834,25 @@ case MENU_MIC_GAIN:
 			SetDefaultKeyShortcuts(true);
 		}
 		break;
+#ifdef ENABLE_REGA
+	case MENU_REGA_NOTRUF:
+		if (gSettingIndex == 1) {
+			gScreenMode = SCREEN_MAIN;
+			REGA_TriggerEmergency();
+			return;
+		}
+		break;
+
+	case MENU_REGA_TESTRUF:
+		if (gSettingIndex == 1) {
+			gScreenMode = SCREEN_MAIN;
+			REGA_TriggerTest();
+			return;
+		}
+		break;
 	}
+#endif
+
 
 	UI_DrawSettingArrow(gSettingIndex);
 }
@@ -1250,7 +1273,12 @@ void MENU_DrawSetting(void)
 	case MENU_INITIALIZE:
 		UI_DrawToggle();
 		break;
-
+#ifdef ENABLE_REGA
+	case MENU_REGA_NOTRUF:
+	case MENU_REGA_TESTRUF:
+		UI_DrawToggle();
+		break;
+#endif
 	case MENU_VERSION:
 		gSettingMaxValues = 0;
 		UI_DrawVersion();
@@ -1335,7 +1363,11 @@ void MENU_SettingKeyHandler(uint8_t Key)
 		if (T9State == 0) {
 			if (Key == KEY_MENU) {
 				MENU_AcceptSetting();
+				if (gScreenMode == SCREEN_MAIN) {
+					return;
+				}
 			}
+
 			if (gMenuIndex == MENU_PERSONAL_ID
 					|| gMenuIndex == MENU_CH_NAME
 					|| gMenuIndex == MENU_CTCSS_DCS

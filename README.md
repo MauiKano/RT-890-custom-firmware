@@ -1,6 +1,6 @@
 # Radtel RT-890 (PCB 2.1Q / GC9106) — Swiss REGA Notfunk Firmware
 
-Custom firmware build based on **[M7OCM](https://github.com/M7OCM/mono890) Evolution-X (`PCB 2.1Q` / GalaxyCore `GC9106`)** for the early-2026 Radtel RT-890 (`AT32F421C8T7`), adding dedicated **Swiss REGA Notfunk (E-Kanal)** emergency and test calling (`161.300 MHz`, `123.0 Hz` CTCSS, ZVEI-1 5-tone selective call).
+Custom firmware build based on **[M7OCM](https://github.com) Evolution-X (`PCB 2.1Q` / GalaxyCore `GC9106`)** for the early-2026 Radtel RT-890 (`AT32F421C8T7`), adding dedicated **Swiss REGA Notfunk (E-Kanal)** emergency and test calling (`161.300 MHz`, `123.0 Hz` CTCSS, ZVEI-1 5-tone selective call).
 
 ---
 
@@ -8,17 +8,22 @@ Custom firmware build based on **[M7OCM](https://github.com/M7OCM/mono890) Evolu
 
 ### 1. Swiss REGA Notfunk Module (`app/rega.c`, `app/rega.h`)
 * **Frequency:** `161.300 MHz` (`16130000` in 10 Hz units), Narrow FM (`12.5 kHz`), High TX Power.
-* **Sub-Audio Tone:** `123.0 Hz` CTCSS (`CODE_TYPE_CTCSS`, `1230`) on TX for REGA mountain repeater access, with RX CTCSS temporarily disabled after transmission to hear repeater acknowledgements.
+* **Sub-Audio Tone:** `123.0 Hz` CTCSS (`CODE_TYPE_CTCSS`, `1230`) on TX for REGA mountain repeater access, with RX CTCSS disabled (`CODE_TYPE_OFF`) to hear repeater acknowledgements and operator voice immediately.
 * **ZVEI-1 5-Tone Sequences (`70 ms` per tone, `400 ms` CTCSS carrier lead-in, `200 ms` carrier tail):**
   * **Emergency Call (`Notruf` — `21414`):** `1160 – 1060 – 1400 – 1060 – 1400 Hz`
   * **Test Call (`Testruf` — `21301`):** `1160 – 1060 – 1270 – 2400 – 1060 Hz`
-* **Operational Behavior:**
-  * Saves the active VFO configuration and TX lock flags (`bFLock`, `TxProhibit`), temporarily enables TX on `161.300 MHz`, transmits the selected ZVEI-1 sequence with local speaker sidetone, listens on `161.300 MHz` RX for **6 seconds** for repeater confirmation, and restores the previous VFO state automatically.
+* **Non-Destructive VFO Handoff & Immediate Voice QSO Readiness:**
+  * Switches the active VFO to Frequency mode (`gSettings.WorkMode = 0`) before tuning `161.300 MHz` so saved Memory channels are never modified.
+  * Unlocks TX (`bFLock = 0`, `TxProhibit = 0`), transmits the selected ZVEI-1 sequence with local speaker sidetone, and exits cleanly onto the **main VFO screen parked on `161.300 MHz` (`123.0 Hz` TX CTCSS, open RX)** so you can immediately press **PTT** for two-way voice communication with REGA.
 
-### 2. Programmable Key Actions (`task/keyaction.h`, `task/keyaction.c`, `ui/menu.c`)
-* Added two selectable actions to the **Key Assignments** menu (assignable to Side Key 1/2 Long-Press or numeric Long-Press keys):
-  * `REGA Notruf ` (`ACTION_REGA_EMERGENCY`)
-  * `REGA Testruf` (`ACTION_REGA_TEST`)
+### 2. Multi-Layer Accidental-Activation Protection (`app/rega.c`, `app/menu.c`, `task/keyaction.c`)
+* **Immediate 3-Second Push-Button Confirmation (`ConfirmRegaCall()`):**
+  * Whether triggered from a programmable long-press key or from the main menu, `REGA Notruf` and `REGA Testruf` immediately display a confirmation banner (**`CONFIRM NOTRUF?` / `PRESS MENU 3S`** or **`CONFIRM TESTRUF?` / `PRESS MENU 3S`**) as soon as the trigger fires.
+  * Waits for the trigger key to be released, then requires an explicit **`MENU`** press within **3 seconds** to transmit. Pressing **`EXIT`**, any other key, or letting the 3-second window expire cancels safely and returns to the main screen without keying the transmitter.
+* **Guarded Main Menu Entries (`Group 10: System`):**
+  * Added **`REGA Notruf`** (`MENU_REGA_NOTRUF`) and **`REGA Testruf`** (`MENU_REGA_TESTRUF`) to the main menu with an `OFF` -> `ON` toggle (`Menu` -> scroll to `REGA Notruf` / `REGA Testruf` -> `MENU` -> `DOWN` to `ON` -> `MENU` -> `MENU` to confirm).
+* **Programmable Key Actions:**
+  * `REGA Notruf` (`ACTION_REGA_EMERGENCY`) and `REGA Testruf` (`ACTION_REGA_TEST`) are available in **Menu -> Key Assignments** (e.g., Side Key 1/2 LP or numeric LP keys) and remain fully protected by the 3-second `MENU` push-button confirmation gate.
 
 ### 3. Build & Flash Size Configuration (`Makefile`)
 * Enabled `ENABLE_REGA ?= 1` (`OBJS += app/rega.o`).
@@ -31,7 +36,9 @@ Custom firmware build based on **[M7OCM](https://github.com/M7OCM/mono890) Evolu
 | File | Description |
 | :--- | :--- |
 | `app/rega.h` | Function declarations for `REGA_TriggerEmergency()`, `REGA_TriggerTest()`, and `REGA_TransmitZvei()`. |
-| `app/rega.c` | Core `161.300 MHz` TX/RX switching, `123.0 Hz` CTCSS setup, ZVEI-1 tone generation, and 6-second RX listen window. |
+| `app/rega.c` | Immediate `ConfirmRegaCall()` 3-second `MENU` gate, `161.300 MHz` VFO tuning, `123.0 Hz` CTCSS setup, ZVEI-1 tone generation, and post-call handoff to `161.300 MHz` RX/TX. |
+| `app/menu.h` | Added `MENU_REGA_NOTRUF` and `MENU_REGA_TESTRUF` menu IDs. |
+| `app/menu.c` | Added `"REGA Notruf   "` and `"REGA Testruf  "` menu items with `UI_DrawToggle()` (`OFF` -> `ON`) confirmation and clean exit to `SCREEN_MAIN`. |
 | `task/keyaction.h` | Added `ACTION_REGA_EMERGENCY` and `ACTION_REGA_TEST` to `Action_t`. |
 | `task/keyaction.c` | Wired `ACTION_REGA_EMERGENCY` and `ACTION_REGA_TEST` in `KeypressAction()`. |
 | `ui/menu.c` | Added `"REGA Notruf "` and `"REGA Testruf"` labels to `UI_DrawActions()`. |
@@ -43,7 +50,7 @@ Custom firmware build based on **[M7OCM](https://github.com/M7OCM/mono890) Evolu
 
 ### Prerequisites
 * `arm-none-eabi-gcc` toolchain
-* `rt890-flash-go` (or `rt890-flash-c`) connected via K1 programming cable (`/dev/ttyUSB0`)
+* [MauiKano/multi-flash](https://github.com) connected via K1 programming cable (`/dev/ttyUSB0`)
 
 ### Compile
 ```bash
@@ -55,10 +62,10 @@ arm-none-eabi-size firmware
 ```
 
 ### Flash to RT-890
-1. Turn the radio **OFF**, hold **both side buttons below PTT**, and turn the power knob **ON** until the solid green bootloader LED lights up. [rt890-flash-go](https://github.com/shadowroot2/rt890-flash-go.git) or [rt-890-flash-c](https://github.com/MauiKano/rt890-flash)
+1. Turn the radio **OFF**, hold **both side buttons below PTT**, and turn the power knob **ON** until the solid green bootloader LED lights up.
 2. Flash `firmware.bin`:
    ```bash
-   bin/rt890-flash-go -890 -p /dev/ttyUSB0 -fw firmware.bin
+   multi-flash -890 -p /dev/ttyUSB0 -fw firmware.bin
    ```
 3. Unplug the programming cable and power-cycle the radio.
 
@@ -78,47 +85,7 @@ If a wrong firmware update (such as an older `PCB 2.1` ST7735S updater instead o
   1. Temporarily bypass the `while (1)` trap in `radio/settings.c` (`if (gCalibration._0x00 != 0x9A) { gCalibration._0x00 = 0x9A; }`) or perform a one-time `SFLASH_Update()` of your 32-byte factory calibration header (`0x9A ...`) to `0x3BF000` and `0x3C0000`.
   2. Once `0x3BF000` starts with `0x9A` again on the physical SPI chip, unmodified `PCB 2.1Q` builds boot normally without any source workaround.
 
-### 3. Fixing Distorted Menu Fonts (`0x31A000` External Font Table)
-* **Symptom:** VFO digits render sharply (from embedded MCU flash fonts), while Menu strings (`UI_DrawString()`) appear vertically shifted or garbled because the external 8x16 ASCII font table at `0x31A000`–`0x31BFFF` in SPI flash was overwritten.
-* **Why Full SPI Restore Tools May Skip It:** Standard serial restore commands often stop early or skip resource pages unless addressed directly via UART command `0x43` (`Page = 0x31A`, `Count = 2` pages = `8,192` bytes).
-* **Recovery Script (Run in Normal Mode on the VFO Screen):**
-  ```bash
-  python3 -c '
-  import serial, time
-
-  PORT = "/dev/ttyUSB0"
-  BACKUP = "spi/myfirmware_backup_27122026.bin"
-  OFFSET = 0x31A000
-  SIZE   = 0x2000  # 2 pages = 8192 bytes (64 blocks of 128 bytes)
-
-  data = open(BACKUP, "rb").read()
-  font_data = data[OFFSET : OFFSET + SIZE]
-
-  ser = serial.Serial(PORT, 115200, timeout=1.0)
-  time.sleep(0.2)
-  ser.reset_input_buffer()
-
-  for block in range(SIZE // 128):
-      chunk = font_data[block * 128 : (block + 1) * 128]
-      pkt = bytearray([0x43, (block >> 8) & 0xFF, block & 0xFF]) + chunk
-      pkt.append(sum(pkt) & 0xFF)
-      ser.write(pkt)
-      if ser.read(1) != b"\x06":
-          raise RuntimeError(f"Block {block} failed")
-
-  ser.close()
-  print("Restored 0x31A000..0x31BFFF successfully!")
-  '
-  ```
-
-### 4. Restoring Audio Settings & Channels (`0x3C1000`–`0x3CAFFF`)
-* If key beeps or saved channels are missing after SPI corruption, restore `Page 0x3C1` (`10` pages = `40,960` bytes) from your factory SPI backup using UART command `0x49` with the same 128-byte block structure, then unplug the K1 cable (which otherwise routes audio to the external speaker jack) and power-cycle the radio.
-
-### 5. Restoring Boot Logo (`0x3B5000`) & Settings/Channels (`0x3C1000`)
-* **Boot Logo (`0x3B5000`–`0x3BEFFF`, 10 pages = 40,960 bytes):** If the startup logo appears wrapped or garbled, restore `Page 0x3B5` from your factory SPI backup using **UART Command `0x47`** (with `OFFSET = 0x3B5000`, `SIZE = 0x00A000`, and packet header `0x47`). This erases `0x3B5000`–`0x3BEFFF` without touching calibration at `0x3BF000`.
-* **Audio Settings & Channels (`0x3C1000`–`0x3CAFFF`, 10 pages = 40,960 bytes):** Restore `Page 0x3C1` using **UART Command `0x49`** (`OFFSET = 0x3C1000`, `SIZE = 0x00A000`), then unplug the K1 cable and power-cycle the radio.
-
-### 6. Restoring Fonts (`0x31A000`), Boot Logo (`0x3B5000`), Settings (`0x3C1000`), and Voice Prompts
+### 3. Restoring Fonts (`0x31A000`), Boot Logo (`0x3B5000`), Settings (`0x3C1000`), and Voice Prompts
 Standard serial restore tools often stop early or skip resource pages unless addressed directly via the specific UART commands in `app/uart.c` while the radio is booted on the VFO screen (Normal Mode):
 
 | UART Cmd | Start Page | Pages | Byte Range | Size | Contents |
@@ -135,7 +102,25 @@ Each 128-byte packet uses the format: `[CMD, block_hi, block_lo, 128_data_bytes.
 
 ---
 
+## Bench Verification with LimeSDR, SDRangel & `multimon-ng`
+
+Because `161.300 MHz` (E-Kanal) is monitored nationwide by Swiss REGA mountain repeaters, always perform bench tests into a **50 Ω dummy load** using **`REGA Testruf` (`21301`)** rather than `Notruf` (`21414`).
+
+1. **SDRangel + LimeSDR Receiver Setup:**
+   * **Center Frequency (LO):** `161,250.000 kHz` (`161.250 MHz` — shifted `-50 kHz` off-center to avoid the zero-IF DC spike)
+   * **Sample Rate:** `2000 kS/s`, **Decimation:** `16` (`125 kHz` baseband), **LPF:** `1.5 MHz`, **DC Removal:** Enabled, **RX Gain:** `5–15 dB`
+   * **NFM Demodulator:** `Δf = +50,000 Hz` (`161.300 MHz`), `RFBW = 12.5 kHz`, `AFBW = 3.0 kHz`, `CTCSS = 123.0 Hz`, `300 Hz HPF` **ON**, `Volume = 35%–50%`
+2. **Live ZVEI-1 Decoding via `multimon-ng` (Linux / PipeWire):**
+   ```bash
+   parec -d <your-audio-output-monitor> --rate=22050 --format=s16le --channels=1 --latency-msec=20 | multimon-ng -t raw -a ZVEI1 -
+   ```
+   Confirming **`REGA Testruf`** prints `ZVEI1: 21301`.
+
+---
+
 ## Usage & Safety Notes
-* **Assigning Keys:** Open **Menu -> Key Assignments** (e.g., `Side Key 2 LP` or `Key 8 LP` / `Key 9 LP`) and assign `REGA Testruf` and `REGA Notruf`.
-* **Frequency Compliance:** `161.300 MHz` is an active Swiss emergency frequency monitored by REGA. Use a **50 Ω dummy load** for bench testing and reserve over-the-air `Notruf` (`21414`) transmissions strictly for genuine emergencies.
+* **Triggering a REGA Call:**
+  * **Via Long-Press Key:** Hold your assigned key until **`CONFIRM TESTRUF?`** / **`CONFIRM NOTRUF?`** appears -> release the key -> press **`MENU`** within 3 seconds.
+  * **Via Guarded Menu:** Press **`Menu`** -> scroll to **`REGA Testruf`** or **`REGA Notruf`** -> press **`MENU`** -> press **`DOWN`** (`OFF` -> `ON`) -> press **`MENU`** -> press **`MENU`** within 3 seconds to confirm.
+* **Voice Communication & Return:** After transmitting, the radio stays parked on **`161.300 MHz`** (`123.0 Hz` TX CTCSS, open RX) ready for PTT voice traffic. Short-press **`#`** whenever you want to return to Memory channel mode.
 

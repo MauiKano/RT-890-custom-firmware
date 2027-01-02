@@ -113,6 +113,10 @@ enum {
 	// --- GROUP 10: System ---
 	MENU_INITIALIZE,
 	MENU_VERSION,
+#ifdef ENABLE_REGA
+	MENU_REGA_NOTRUF,
+	MENU_REGA_TESTRUF,
+#endif
 
 };
 
